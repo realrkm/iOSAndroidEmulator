@@ -1,4 +1,4 @@
-# KMP Browser Emulator
+# iOSAndroidEmulator
 
 A local, browser-based workbench for building and testing **Kotlin Multiplatform (KMP)** apps on Windows. It brings an Android runtime, an iOS-style web shell, Gradle builds, and platform logs together in one interface.
 

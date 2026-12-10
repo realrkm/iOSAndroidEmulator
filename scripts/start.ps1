@@ -4,7 +4,7 @@ $RootDir = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 Set-Location $RootDir
 
 Write-Host "==============================================" -ForegroundColor Cyan
-Write-Host "  KMP Browser Emulator - Windows 11 Launcher  " -ForegroundColor Cyan
+Write-Host "  iOSAndroidEmulator - Windows 11 Launcher  " -ForegroundColor Cyan
 Write-Host "==============================================" -ForegroundColor Cyan
 
 # Check Node.js

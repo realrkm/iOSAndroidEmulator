@@ -416,4 +416,4 @@ if (existsSync(webDistDir)) {
 
 const PORT = Number(process.env.PORT || 4100);
 await app.listen({ port: PORT, host: '127.0.0.1' });
-logHub.push('system', 'info', 'Server', `KMP Browser Emulator API listening on http://127.0.0.1:${PORT}`);
+logHub.push('system', 'info', 'Server', `iOSAndroidEmulator API listening on http://127.0.0.1:${PORT}`);

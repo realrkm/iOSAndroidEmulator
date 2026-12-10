@@ -79,7 +79,7 @@ export const App: React.FC = () => {
             <Layers className="w-4 h-4 text-white" />
           </div>
           <div>
-            <h1 className="text-sm font-bold tracking-tight text-white">KMP Browser Emulator</h1>
+            <h1 className="text-sm font-bold tracking-tight text-white">iOSAndroidEmulator</h1>
             <p className="text-[11px] text-slate-400">
               Android 13 (Redroid WebRTC) &amp; iOS (Compose Wasm Shell)
             </p>

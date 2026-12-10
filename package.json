@@ -1,5 +1,5 @@
 {
-  "name": "kmp-browser-emulator",
+  "name": "ios-android-emulator",
   "version": "1.0.0",
   "private": true,
   "description": "Local Windows 11 Android (Redroid WebRTC) & iOS (Compose Multiplatform Wasm) browser emulator workbench for KMP testing",

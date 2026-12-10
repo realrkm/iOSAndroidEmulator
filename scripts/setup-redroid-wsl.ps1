@@ -1,6 +1,6 @@
 $ErrorActionPreference = "Stop"
 
-Write-Host "=== KMP Browser Emulator: Windows 11 Redroid / WSL2 Preflight ===" -ForegroundColor Cyan
+Write-Host "=== iOSAndroidEmulator: Windows 11 Redroid / WSL2 Preflight ===" -ForegroundColor Cyan
 
 # 1. Check WSL2
 Write-Host "`n[1/4] Checking WSL2..." -ForegroundColor Yellow
