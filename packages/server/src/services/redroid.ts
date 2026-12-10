@@ -1,0 +1,172 @@
+import { execFile } from 'node:child_process';
+import { existsSync, mkdirSync } from 'node:fs';
+import path from 'node:path';
+import { promisify } from 'node:util';
+import type { RedroidConfig } from '@kmp-emu/shared';
+import { logHub } from '../utils/logger.js';
+import { adbService } from './adb.js';
+import { DEFAULT_REDROID_CONFIG, findDockerPath } from './environment.js';
+
+const execFileAsync = promisify(execFile);
+
+export class RedroidService {
+  private config: RedroidConfig = { ...DEFAULT_REDROID_CONFIG };
+  private readonly containerName = 'kmp-redroid-android13';
+  private startPromise: Promise<{ ok: boolean; message: string }> | null = null;
+
+  getConfig(): RedroidConfig {
+    return { ...this.config };
+  }
+
+  updateConfig(partial: Partial<RedroidConfig>): RedroidConfig {
+    this.config = { ...this.config, ...partial };
+    return this.getConfig();
+  }
+
+  async start(rootDir: string): Promise<{ ok: boolean; message: string }> {
+    if (this.startPromise) return this.startPromise;
+
+    const starting = this.startInternal(rootDir);
+    this.startPromise = starting;
+    try {
+      return await starting;
+    } finally {
+      if (this.startPromise === starting) this.startPromise = null;
+    }
+  }
+
+  private async startInternal(rootDir: string): Promise<{ ok: boolean; message: string }> {
+    const docker = await findDockerPath();
+    if (!docker) {
+      return {
+        ok: false,
+        message: 'Docker Desktop not found. Install Docker Desktop (WSL2 backend) first.',
+      };
+    }
+
+    const dataDir = path.join(rootDir, 'data', 'redroid');
+    if (!existsSync(dataDir)) {
+      mkdirSync(dataDir, { recursive: true });
+    }
+
+    try {
+      logHub.push('system', 'info', 'Redroid', `Starting ${this.containerName} (${this.config.image})...`);
+
+      const state = await this.getContainerState(docker);
+      if (state === 'running') {
+        await adbService.connect(`127.0.0.1:${this.config.port}`).catch(() => {});
+        return { ok: true, message: 'Redroid 13 is already running.' };
+      }
+
+      if (state) {
+        await execFileAsync(docker, ['start', this.containerName], {
+          timeout: 15000,
+          windowsHide: true,
+        });
+      } else {
+        const args = [
+          'run',
+          '-d',
+          '--name',
+          this.containerName,
+          '--privileged',
+          '-p',
+          `${this.config.port}:5555`,
+          '-v',
+          `${dataDir}:/data`,
+          this.config.image,
+          `androidboot.redroid_width=${this.config.width}`,
+          `androidboot.redroid_height=${this.config.height}`,
+          `androidboot.redroid_dpi=${this.config.dpi}`,
+          `androidboot.redroid_gpu_mode=${this.config.gpuMode}`,
+        ];
+        if (this.config.armTranslation) {
+          args.push('ro.product.cpu.abilist=x86_64,arm64-v8a,armeabi-v7a,armeabi');
+          args.push('ro.product.cpu.abilist64=x86_64,arm64-v8a');
+          args.push('ro.product.cpu.abilist32=armeabi-v7a,armeabi');
+        }
+        try {
+          await execFileAsync(docker, args, {
+            timeout: 180000,
+            windowsHide: true,
+          });
+        } catch (err) {
+          const stderr = (err as NodeJS.ErrnoException & { stderr?: string }).stderr || '';
+          if (!/container name .* is already in use/i.test(stderr)) throw err;
+
+          const stateAfterConflict = await this.getContainerState(docker);
+          if (!stateAfterConflict) throw err;
+          if (stateAfterConflict !== 'running') {
+            await execFileAsync(docker, ['start', this.containerName], {
+              timeout: 15000,
+              windowsHide: true,
+            });
+          }
+        }
+      }
+
+      // Connect ADB and wait briefly for boot
+      const serial = `127.0.0.1:${this.config.port}`;
+      for (let i = 0; i < 15; i++) {
+        await new Promise((r) => setTimeout(r, 1500));
+        try {
+          await adbService.connect(serial);
+          const boot = await adbService.exec(['shell', 'getprop', 'sys.boot_completed'], serial, 3000);
+          if (boot.trim() === '1') {
+            logHub.push('android', 'info', 'Redroid', 'Android 13 boot completed.');
+            break;
+          }
+        } catch {
+          // keep polling while booting
+        }
+      }
+
+      return { ok: true, message: `Redroid 13 started and connected on ${serial}` };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      logHub.push('system', 'error', 'Redroid', `Failed to start Redroid: ${msg}`);
+      return { ok: false, message: msg };
+    }
+  }
+
+  private async getContainerState(docker: string): Promise<string | null> {
+    try {
+      const inspect = await execFileAsync(
+        docker,
+        ['inspect', '--format', '{{.State.Status}}', this.containerName],
+        { timeout: 5000, windowsHide: true }
+      );
+      return inspect.stdout.trim() || null;
+    } catch (err) {
+      const stderr = (err as NodeJS.ErrnoException & { stderr?: string }).stderr || '';
+      if (new RegExp(`No such object:\\s*${this.containerName}`, 'i').test(stderr)) return null;
+      throw err;
+    }
+  }
+
+  async stop(): Promise<{ ok: boolean; message: string }> {
+    const docker = await findDockerPath();
+    if (!docker) return { ok: false, message: 'Docker not found.' };
+    try {
+      await execFileAsync(docker, ['stop', this.containerName], { timeout: 15000, windowsHide: true });
+      logHub.push('system', 'info', 'Redroid', `Stopped ${this.containerName}`);
+      return { ok: true, message: 'Redroid 13 stopped.' };
+    } catch (err) {
+      return { ok: false, message: err instanceof Error ? err.message : String(err) };
+    }
+  }
+
+  async remove(): Promise<{ ok: boolean; message: string }> {
+    const docker = await findDockerPath();
+    if (!docker) return { ok: false, message: 'Docker not found.' };
+    try {
+      await execFileAsync(docker, ['rm', '-f', this.containerName], { timeout: 15000, windowsHide: true });
+      logHub.push('system', 'info', 'Redroid', `Removed ${this.containerName}`);
+      return { ok: true, message: 'Redroid 13 container removed.' };
+    } catch (err) {
+      return { ok: false, message: err instanceof Error ? err.message : String(err) };
+    }
+  }
+}
+
+export const redroidService = new RedroidService();

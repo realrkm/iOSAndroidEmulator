@@ -1,0 +1,73 @@
+import type { DevicePreset } from '@kmp-emu/shared';
+
+export const ANDROID_PRESETS: DevicePreset[] = [
+  {
+    id: 'pixel-8',
+    platform: 'android',
+    name: 'Pixel 8',
+    width: 412,
+    height: 915,
+    notch: 'punch-hole',
+    cornerRadius: 36,
+    safeAreaTop: 28,
+    safeAreaBottom: 18,
+  },
+  {
+    id: 'pixel-compact',
+    platform: 'android',
+    name: 'Compact Phone',
+    width: 360,
+    height: 800,
+    notch: 'punch-hole',
+    cornerRadius: 28,
+    safeAreaTop: 24,
+    safeAreaBottom: 16,
+  },
+  {
+    id: 'pixel-tablet',
+    platform: 'android',
+    name: 'Android Tablet',
+    width: 720,
+    height: 1080,
+    notch: 'none',
+    cornerRadius: 22,
+    safeAreaTop: 20,
+    safeAreaBottom: 16,
+  },
+];
+
+export const IOS_PRESETS: DevicePreset[] = [
+  {
+    id: 'iphone-16-pro',
+    platform: 'ios',
+    name: 'iPhone 16 Pro',
+    width: 393,
+    height: 852,
+    notch: 'dynamic-island',
+    cornerRadius: 44,
+    safeAreaTop: 54,
+    safeAreaBottom: 34,
+  },
+  {
+    id: 'iphone-se',
+    platform: 'ios',
+    name: 'iPhone SE',
+    width: 375,
+    height: 667,
+    notch: 'none',
+    cornerRadius: 24,
+    safeAreaTop: 20,
+    safeAreaBottom: 0,
+  },
+  {
+    id: 'ipad-air',
+    platform: 'ios',
+    name: 'iPad Air',
+    width: 680,
+    height: 980,
+    notch: 'none',
+    cornerRadius: 24,
+    safeAreaTop: 24,
+    safeAreaBottom: 20,
+  },
+];

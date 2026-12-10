@@ -1,0 +1,15 @@
+services:
+  redroid:
+    image: ${REDROID_IMAGE:-redroid/redroid:13.0.0-latest}
+    container_name: kmp-redroid-android13
+    privileged: true
+    ports:
+      - "${REDROID_ADB_PORT:-5555}:5555"
+    volumes:
+      - ./data/redroid:/data
+    command:
+      - androidboot.redroid_width=${REDROID_WIDTH:-720}
+      - androidboot.redroid_height=${REDROID_HEIGHT:-1600}
+      - androidboot.redroid_dpi=${REDROID_DPI:-320}
+      - androidboot.redroid_gpu_mode=${REDROID_GPU_MODE:-guest}
+    restart: unless-stopped
