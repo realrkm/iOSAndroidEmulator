@@ -158,7 +158,7 @@ app.post('/api/android/install', async (req, reply) => {
     return reply.code(400).send({
       ok: false,
       launched: false,
-      message: 'No active Android device connected. Start Redroid 13 or connect an ADB device first.',
+      message: 'No active Android device connected. Start Redroid 16 or connect an ADB device first.',
     });
   }
 

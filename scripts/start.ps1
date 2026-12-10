@@ -19,7 +19,7 @@ if (-not (Test-Path (Join-Path $RootDir "node_modules"))) {
     npm install
 }
 
-# Locate Docker & boot Redroid 13 if Docker daemon is running
+# Locate Docker & boot Redroid 16 if Docker daemon is running
 $dockerExe = Get-Command docker -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source
 if (-not $dockerExe -and (Test-Path "C:\Program Files\Docker\Docker\resources\bin\docker.exe")) {
     $dockerExe = "C:\Program Files\Docker\Docker\resources\bin\docker.exe"
@@ -28,7 +28,7 @@ if (-not $dockerExe -and (Test-Path "C:\Program Files\Docker\Docker\resources\bi
 if ($dockerExe) {
     & $dockerExe info *> $null
     if ($LASTEXITCODE -eq 0) {
-        Write-Host "[Android] Starting Redroid 13 container via Docker Compose..." -ForegroundColor Green
+        Write-Host "[Android] Starting Redroid 16 container via Docker Compose..." -ForegroundColor Green
         & $dockerExe compose up -d
         $adbExe = Get-Command adb -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source
         if (-not $adbExe -and (Test-Path "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe")) {

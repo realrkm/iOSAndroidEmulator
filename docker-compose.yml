@@ -1,7 +1,7 @@
 services:
   redroid:
-    image: ${REDROID_IMAGE:-redroid/redroid:13.0.0-latest}
-    container_name: kmp-redroid-android13
+    image: ${REDROID_IMAGE:-redroid/redroid:16.0.0-latest}
+    container_name: kmp-redroid-android16
     privileged: true
     ports:
       - "${REDROID_ADB_PORT:-5555}:5555"

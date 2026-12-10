@@ -2,11 +2,11 @@
 
 A local, browser-based workbench for building and testing **Kotlin Multiplatform (KMP)** apps on Windows. It brings an Android runtime, an iOS-style web shell, Gradle builds, and platform logs together in one interface.
 
-> **Platform note:** Android runs as a Redroid 13 container. The iOS pane is a browser-based shell for Compose Multiplatform Wasm/JS builds; it is not an Apple simulator and cannot run native `.ipa` or `.app` binaries on Windows.
+> **Platform note:** Android runs as a Redroid 16 container. The iOS pane is a browser-based shell for Compose Multiplatform Wasm/JS builds; it is not an Apple simulator and cannot run native `.ipa` or `.app` binaries on Windows.
 
 ## At a glance
 
-- **Android 13:** Redroid in Docker, ADB install and launch for APKs, and an interactive browser stream over WebRTC.
+- **Android 16:** Redroid in Docker, ADB install and launch for APKs, and an interactive browser stream over WebRTC.
 - **iOS-style shell:** A simulated iPhone/iPad home screen for Compose Multiplatform `wasmJs`/`js` browser builds, including app icons, safe areas, touch interaction, and console logs.
 - **Gradle runner:** Build a dropped KMP project for Android, the iOS Wasm shell, or both, then deploy the results.
 - **Unified diagnostics:** Review Docker/WSL/ADB checks, Android logcat, Wasm console output, and Gradle output.
@@ -21,7 +21,7 @@ flowchart LR
     Api["Local API<br/>Fastify :4100"]
     Shared["Shared TypeScript<br/>contracts"]
     Docker["Docker Desktop / WSL2"]
-    Redroid["Redroid 13<br/>Android runtime"]
+    Redroid["Redroid 16<br/>Android runtime"]
     ADB["ADB<br/>install, launch, input"]
     RTC["WebRTC bridge<br/>H.264 video + input"]
     IOS["iOS-style shell<br/>Wasm/JS apps"]
@@ -111,7 +111,7 @@ The production server serves the built web UI when `packages/web/dist` exists.
 ### Android
 
 1. Start Docker Desktop and wait for its engine to become ready.
-2. Start **Redroid 13** from the Android pane or with `docker compose up -d redroid`.
+2. Start **Redroid 16** from the Android pane or with `docker compose up -d redroid`.
 3. Wait for the environment status to show the ADB device as `device` (not `offline`).
 4. Drop an `.apk` onto the Android pane. The workbench uploads it, runs `adb install -r -d`, and tries to launch its main activity.
 5. Use the Android pane to view the stream and send touch, keyboard, navigation, and rotation input.
@@ -150,11 +150,11 @@ Build tasks can be specified in the runner. Android output is installed when a d
 
 ## Configuration
 
-Redroid defaults can be set with environment variables before starting the application. You can also change display width, display height, DPI, and GPU mode in **Setup & Diagnostics → Redroid 13 Docker Controls**. Click **Apply & Restart** to recreate Redroid with the new boot settings; Android restarts, while installed apps and data remain in the Docker-managed volume. Browser-saved settings are stored in the ignored `data/redroid-config.json` file and take precedence over the environment variable defaults on later starts.
+Redroid defaults can be set with environment variables before starting the application. You can also change display width, display height, DPI, and GPU mode in **Setup & Diagnostics → Redroid 16 Docker Controls**. Click **Apply & Restart** to recreate Redroid with the new boot settings; Android restarts, while installed apps and data remain in the Docker-managed volume. Browser-saved settings are stored in the ignored `data/redroid-config.json` file and take precedence over the environment variable defaults on later starts.
 
 | Variable | Default | Description |
 | --- | --- | --- |
-| `REDROID_IMAGE` | `redroid/redroid:13.0.0-latest` | Redroid Docker image |
+| `REDROID_IMAGE` | `redroid/redroid:16.0.0-latest` | Redroid Docker image |
 | `REDROID_ADB_PORT` | `5555` | Host port forwarded to the container’s ADB port |
 | `REDROID_WIDTH` | `720` | Android display width |
 | `REDROID_HEIGHT` | `1600` | Android display height |
@@ -225,7 +225,7 @@ Android app installation requires a Linux-compatible `/data` filesystem. The wor
 
 ### Docker reports a container-name conflict
 
-The workbench uses the fixed container name `kmp-redroid-android13` and reuses an existing container where possible. If Docker Compose and the workbench are both managing different containers with the same name, stop the duplicate manager and check `docker ps -a`; do not remove the container if you need its persisted state.
+The workbench uses the fixed container name `kmp-redroid-android16` and reuses an existing container where possible. If Docker Compose and the workbench are both managing different containers with the same name, stop the duplicate manager and check `docker ps -a`; do not remove the container if you need its persisted state.
 
 ### WebRTC video does not appear
 

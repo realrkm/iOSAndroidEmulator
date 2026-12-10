@@ -7,7 +7,7 @@ import type { CheckStatus, EnvironmentStatus, RedroidConfig } from '@kmp-emu/sha
 const execFileAsync = promisify(execFile);
 
 export const DEFAULT_REDROID_CONFIG: RedroidConfig = {
-  image: process.env.REDROID_IMAGE || 'redroid/redroid:13.0.0-latest',
+  image: process.env.REDROID_IMAGE || 'redroid/redroid:16.0.0-latest',
   port: Number(process.env.REDROID_ADB_PORT || 5555),
   width: Number(process.env.REDROID_WIDTH || 720),
   height: Number(process.env.REDROID_HEIGHT || 1600),
@@ -115,8 +115,8 @@ export async function checkEnvironment(
   let redroidState: EnvironmentStatus['redroidState'] = 'unavailable';
   let redroidCheck: CheckStatus = {
     ok: false,
-    label: 'Redroid 13 Container',
-    detail: 'Docker is required to run Redroid 13.',
+    label: 'Redroid 16 Container',
+    detail: 'Docker is required to run Redroid 16.',
     fixHint: 'Install and start Docker Desktop first.',
   };
 
@@ -130,7 +130,7 @@ export async function checkEnvironment(
       };
       const ps = await runCmd(
         dockerPath,
-        ['ps', '-a', '--filter', 'name=kmp-redroid-android13', '--format', '{{.State}}|{{.Status}}'],
+        ['ps', '-a', '--filter', 'name=kmp-redroid-android16', '--format', '{{.State}}|{{.Status}}'],
         4000
       );
       if (ps.ok && ps.stdout) {
@@ -139,25 +139,25 @@ export async function checkEnvironment(
           redroidState = 'running';
           redroidCheck = {
             ok: true,
-            label: 'Redroid 13 Container',
+            label: 'Redroid 16 Container',
             detail: `Running (${statusText})`,
           };
         } else {
           redroidState = 'stopped';
           redroidCheck = {
             ok: false,
-            label: 'Redroid 13 Container',
+            label: 'Redroid 16 Container',
             detail: `Stopped (${statusText})`,
-            fixHint: 'Click "Start Redroid 13" in the workbench or run docker compose up -d.',
+            fixHint: 'Click "Start Redroid 16" in the workbench or run docker compose up -d.',
           };
         }
       } else {
         redroidState = 'missing';
         redroidCheck = {
           ok: false,
-          label: 'Redroid 13 Container',
+          label: 'Redroid 16 Container',
           detail: 'Container not created yet.',
-          fixHint: 'Click "Start Redroid 13" to pull and start redroid/redroid:13.0.0-latest.',
+          fixHint: 'Click "Start Redroid 16" to pull and start redroid/redroid:16.0.0-latest.',
         };
       }
     } else {

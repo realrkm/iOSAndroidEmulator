@@ -272,7 +272,7 @@ export const AndroidEmulatorPane: React.FC<Props> = ({
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <span className="text-sm font-semibold text-slate-100">Android 13</span>
+              <span className="text-sm font-semibold text-slate-100">Android 16</span>
               <span
                 className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium border ${
                   streamState.status === 'streaming'
@@ -398,7 +398,7 @@ export const AndroidEmulatorPane: React.FC<Props> = ({
                   <div>
                     <h3 className="text-sm font-semibold text-slate-100">Android Runtime Offline</h3>
                     <p className="text-xs text-slate-400 mt-1 leading-relaxed">
-                      Start Redroid 13 (Docker/WSL2) or connect an ADB device to stream &amp; drop APKs.
+                      Start Redroid 16 (Docker/WSL2) or connect an ADB device to stream &amp; drop APKs.
                     </p>
                   </div>
 
@@ -426,7 +426,7 @@ export const AndroidEmulatorPane: React.FC<Props> = ({
                       ) : (
                         <Play className="w-3.5 h-3.5" />
                       )}
-                      {bootingRedroid ? 'Booting Redroid 13...' : 'Start Redroid 13'}
+                      {bootingRedroid ? 'Booting Redroid 16...' : 'Start Redroid 16'}
                     </button>
 
                     <div className="flex gap-1.5">
@@ -564,7 +564,7 @@ export const AndroidEmulatorPane: React.FC<Props> = ({
           <Upload className="w-10 h-10 text-emerald-300 mb-3" />
           <p className="text-base font-semibold text-emerald-100">Drop APK or KMP Project</p>
           <p className="text-xs text-emerald-300/80 mt-1">
-            Installs &amp; launches .apk on Android 13 via ADB
+            Installs &amp; launches .apk on Android 16 via ADB
           </p>
         </div>
       )}

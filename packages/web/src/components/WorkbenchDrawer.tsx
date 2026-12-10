@@ -500,7 +500,7 @@ export const WorkbenchDrawer: React.FC<Props> = ({
 
               <div className="space-y-3">
                 <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-300">
-                  Redroid 13 Docker Controls
+                  Redroid 16 Docker Controls
                 </h4>
                 <div className="p-3.5 rounded-xl bg-slate-900 border border-slate-800 space-y-3">
                   <div className="flex items-center justify-between text-xs">
@@ -611,7 +611,7 @@ export const WorkbenchDrawer: React.FC<Props> = ({
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-45 text-white text-xs font-medium cursor-pointer"
                     >
                       {redroidBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Play className="w-3.5 h-3.5" />}
-                      Start Redroid 13
+                      Start Redroid 16
                     </button>
                     <button
                       onClick={() => controlRedroid('stop')}

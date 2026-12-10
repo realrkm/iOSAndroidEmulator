@@ -27,7 +27,7 @@ const REDROID_NETFILTER_MODULES = [
 
 export class RedroidService {
   private config: RedroidConfig = { ...DEFAULT_REDROID_CONFIG };
-  private readonly containerName = 'kmp-redroid-android13';
+  private readonly containerName = 'kmp-redroid-android16';
   private startPromise: Promise<{ ok: boolean; message: string }> | null = null;
   private restartPromise: Promise<{ ok: boolean; message: string }> | null = null;
 
@@ -208,7 +208,7 @@ export class RedroidService {
           const bootStatus = boot.trim();
           lastBootStatus = bootStatus || 'empty response';
           if (bootStatus === '1') {
-            logHub.push('android', 'info', 'Redroid', 'Android 13 boot completed.');
+            logHub.push('android', 'info', 'Redroid', 'Android 16 boot completed.');
             bootCompleted = true;
             break;
           }
@@ -238,7 +238,7 @@ export class RedroidService {
         };
       }
 
-      return { ok: true, message: `Redroid 13 started and connected on ${serial}` };
+      return { ok: true, message: `Redroid 16 started and connected on ${serial}` };
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       logHub.push('system', 'error', 'Redroid', `Failed to start Redroid: ${msg}`);
@@ -373,7 +373,7 @@ export class RedroidService {
     try {
       await execFileAsync(docker, ['stop', this.containerName], { timeout: 15000, windowsHide: true });
       logHub.push('system', 'info', 'Redroid', `Stopped ${this.containerName}`);
-      return { ok: true, message: 'Redroid 13 stopped.' };
+      return { ok: true, message: 'Redroid 16 stopped.' };
     } catch (err) {
       return { ok: false, message: err instanceof Error ? err.message : String(err) };
     }
@@ -385,7 +385,7 @@ export class RedroidService {
     try {
       await execFileAsync(docker, ['rm', '-f', this.containerName], { timeout: 15000, windowsHide: true });
       logHub.push('system', 'info', 'Redroid', `Removed ${this.containerName}`);
-      return { ok: true, message: 'Redroid 13 container removed.' };
+      return { ok: true, message: 'Redroid 16 container removed.' };
     } catch (err) {
       return { ok: false, message: err instanceof Error ? err.message : String(err) };
     }
