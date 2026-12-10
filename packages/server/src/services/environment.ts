@@ -287,9 +287,12 @@ export async function checkEnvironment(
   }
 
   const resolvedActive =
-    activeAndroidSerial && androidDevices.some((d) => d.serial === activeAndroidSerial && d.state === 'device')
+    (activeAndroidSerial && androidDevices.some((d) => d.serial === activeAndroidSerial && d.state === 'device')
       ? activeAndroidSerial
-      : androidDevices.find((d) => d.state === 'device')?.serial ?? null;
+      : null) ??
+    // Avoid silently sending APK installs to a connected physical phone.
+    androidDevices.find((d) => d.isRedroid && d.state === 'device')?.serial ??
+    null;
 
   return {
     os: `${process.platform} (${process.arch})`,

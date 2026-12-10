@@ -124,6 +124,7 @@ adb devices -l
 ```
 
 The default Redroid ADB endpoint is `127.0.0.1:5555`.
+The workbench does not automatically select a connected physical phone. Redroid must be online before APK uploads target it; this prevents an APK from being silently installed on the wrong device. To deliberately select another ADB device, use `POST /api/android/select` with its serial.
 
 ### iOS-style Wasm shell
 
@@ -173,6 +174,7 @@ The local API exposes the workbench’s main operations:
 | `GET /api/env` | Docker, WSL, ADB, Redroid, and device status |
 | `POST /api/env/redroid/start` | Start or reuse the Redroid container |
 | `POST /api/env/redroid/stop` | Stop Redroid |
+| `POST /api/android/select` | Explicitly select an ADB device by serial |
 | `POST /api/android/install` | Upload and install an APK |
 | `GET /api/ios/apps` | List installed shell apps |
 | `POST /api/ios/install-zip` | Install a zipped browser app |
