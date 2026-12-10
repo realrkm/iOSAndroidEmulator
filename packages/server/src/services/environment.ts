@@ -294,6 +294,18 @@ export async function checkEnvironment(
     androidDevices.find((d) => d.isRedroid && d.state === 'device')?.serial ??
     null;
 
+  const redroidDevice = androidDevices.find((device) => device.isRedroid);
+  if (redroidState === 'running' && redroidDevice?.state !== 'device') {
+    redroidCheck = {
+      ...redroidCheck,
+      ok: false,
+      detail: redroidDevice
+        ? `Container is running, but its ADB device is ${redroidDevice.state}.`
+        : 'Container is running, but its ADB device was not detected.',
+      fixHint: 'Start Redroid and wait for its ADB device to show as "device", not "offline". Check Android boot and Docker/WSL kernel logs.',
+    };
+  }
+
   return {
     os: `${process.platform} (${process.arch})`,
     checks: {

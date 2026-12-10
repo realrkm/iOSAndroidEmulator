@@ -53,17 +53,12 @@ export class RedroidService {
       logHub.push('system', 'info', 'Redroid', `Starting ${this.containerName} (${this.config.image})...`);
 
       const state = await this.getContainerState(docker);
-      if (state === 'running') {
-        await adbService.connect(`127.0.0.1:${this.config.port}`).catch(() => {});
-        return { ok: true, message: 'Redroid 13 is already running.' };
-      }
-
-      if (state) {
+      if (state && state !== 'running') {
         await execFileAsync(docker, ['start', this.containerName], {
           timeout: 15000,
           windowsHide: true,
         });
-      } else {
+      } else if (!state) {
         const args = [
           'run',
           '-d',
@@ -107,6 +102,7 @@ export class RedroidService {
 
       // Connect ADB and wait briefly for boot
       const serial = `127.0.0.1:${this.config.port}`;
+      let bootCompleted = false;
       for (let i = 0; i < 15; i++) {
         await new Promise((r) => setTimeout(r, 1500));
         try {
@@ -114,11 +110,19 @@ export class RedroidService {
           const boot = await adbService.exec(['shell', 'getprop', 'sys.boot_completed'], serial, 3000);
           if (boot.trim() === '1') {
             logHub.push('android', 'info', 'Redroid', 'Android 13 boot completed.');
+            bootCompleted = true;
             break;
           }
         } catch {
           // keep polling while booting
         }
+      }
+
+      if (!bootCompleted) {
+        return {
+          ok: false,
+          message: `Redroid container is running, but Android has not completed boot on ${serial}. Check ADB status and the Docker/WSL kernel.`,
+        };
       }
 
       return { ok: true, message: `Redroid 13 started and connected on ${serial}` };
