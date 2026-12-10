@@ -6,12 +6,21 @@ import { findAapt2Path, findAdbPath } from './environment.js';
 
 const execFileAsync = promisify(execFile);
 const APK_INSTALL_TIMEOUT_MS = 180_000;
+const ANDROID_BOOT_TIMEOUT_MS = 180_000;
+const APK_BOOT_RETRY_WINDOW_MS = 30_000;
+const BOOT_CHECK_INTERVAL_MS = 2_000;
 
 type ExecFileFailure = NodeJS.ErrnoException & {
   stderr?: string;
   stdout?: string;
   killed?: boolean;
 };
+
+function getFailureOutput(err: unknown): string {
+  if (!(err instanceof Error)) return String(err);
+  const failure = err as ExecFileFailure;
+  return [failure.message, failure.stderr, failure.stdout].filter(Boolean).join('\n');
+}
 
 export class AdbService {
   private logcatProc: ChildProcess | null = null;
@@ -74,13 +83,61 @@ export class AdbService {
     }
   }
 
-  async installAndLaunchApk(apkPath: string, serial: string): Promise<AndroidInstallResult> {
-    logHub.push('android', 'info', 'APK', `Installing ${apkPath} on ${serial}...`);
-    const beforePkgs = await this.listThirdPartyPackages(serial).catch(() => new Set<string>());
-    const aaptInfo = await this.resolvePackageFromApk(apkPath);
+  private async waitForBoot(serial: string): Promise<void> {
+    const deadline = Date.now() + ANDROID_BOOT_TIMEOUT_MS;
+    let lastStatus = 'no response';
+    logHub.push('android', 'info', 'APK', `Waiting for Android and Package Manager to finish booting on ${serial}...`);
 
+    while (Date.now() < deadline) {
+      try {
+        const bootStatus = (await this.exec(['shell', 'getprop', 'sys.boot_completed'], serial, 5000)).trim();
+        lastStatus = bootStatus || 'sys.boot_completed is empty';
+        if (bootStatus === '1') {
+          const packageManagerStatus = (
+            await this.exec(['shell', 'pm', 'list', 'packages'], serial, 5000)
+          ).trim();
+          if (/(^|\r?\n)package:/.test(packageManagerStatus)) {
+            logHub.push('android', 'info', 'APK', `Android is ready for APK installation on ${serial}.`);
+            return;
+          }
+          lastStatus = `Package Manager is not ready: ${packageManagerStatus || 'no packages returned'}`;
+        }
+      } catch (err) {
+        lastStatus = err instanceof Error ? err.message : String(err);
+      }
+
+      await new Promise((resolve) =>
+        setTimeout(resolve, Math.min(BOOT_CHECK_INTERVAL_MS, Math.max(0, deadline - Date.now())))
+      );
+    }
+
+    throw new Error(
+      `Android on ${serial} did not finish booting within ${ANDROID_BOOT_TIMEOUT_MS / 1000} seconds. Last check: ${lastStatus}`
+    );
+  }
+
+  private async installApk(apkPath: string, serial: string): Promise<string> {
+    const retryDeadline = Date.now() + APK_BOOT_RETRY_WINDOW_MS;
+    while (true) {
+      try {
+        return await this.exec(['install', '-r', '-d', apkPath], serial, APK_INSTALL_TIMEOUT_MS);
+      } catch (err) {
+        if (!/device is still booting/i.test(getFailureOutput(err)) || Date.now() >= retryDeadline) {
+          throw err;
+        }
+        logHub.push('android', 'warn', 'APK', 'Android still reports booting; retrying APK installation shortly.');
+        await new Promise((resolve) => setTimeout(resolve, BOOT_CHECK_INTERVAL_MS));
+      }
+    }
+  }
+
+  async installAndLaunchApk(apkPath: string, serial: string): Promise<AndroidInstallResult> {
     try {
-      const rawOutput = await this.exec(['install', '-r', '-d', apkPath], serial, APK_INSTALL_TIMEOUT_MS);
+      await this.waitForBoot(serial);
+      logHub.push('android', 'info', 'APK', `Installing ${apkPath} on ${serial}...`);
+      const beforePkgs = await this.listThirdPartyPackages(serial).catch(() => new Set<string>());
+      const aaptInfo = await this.resolvePackageFromApk(apkPath);
+      const rawOutput = await this.installApk(apkPath, serial);
       logHub.push('android', 'info', 'APK', `Install output: ${rawOutput.trim()}`);
 
       let packageName = aaptInfo.packageName;

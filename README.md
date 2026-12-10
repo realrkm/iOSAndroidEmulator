@@ -228,6 +228,7 @@ Android app installation requires a Linux-compatible `/data` filesystem. The wor
 - Confirm the API responds at [http://localhost:4100/api/health](http://localhost:4100/api/health).
 - Confirm the workbench is using the Vite URL and that the API process is still running.
 - Check that `adb devices -l` reports the target as `device`.
+- The workbench waits for Android boot and Package Manager readiness before installing. If ADB reports that the device is still booting, the install is retried briefly; keep the upload open while Android starts.
 - Review the APK and Android logs in the workbench. Install errors include ADB output and report when the install command times out (after up to 180 seconds for large APKs).
 - Ensure the APK is compatible with the Android version and ABI exposed by the Redroid image.
 
