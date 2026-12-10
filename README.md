@@ -150,7 +150,7 @@ Build tasks can be specified in the runner. Android output is installed when a d
 
 ## Configuration
 
-Redroid defaults can be set with environment variables before starting the application. You can also change display width, display height, DPI, and GPU mode in **Setup & Diagnostics → Redroid 16 Docker Controls**. Click **Apply & Restart** to recreate Redroid with the new boot settings; Android restarts, while installed apps and data remain in the Docker-managed volume. Browser-saved settings are stored in the ignored `data/redroid-config.json` file and take precedence over the environment variable defaults on later starts.
+Redroid defaults can be set with environment variables before starting the application. In **Setup & Diagnostics → Redroid 16 Docker Controls**, choose a phone/tablet profile and a resolution from Low through 8K, or enter custom width, height, and DPI values. Resolution presets preserve the selected device aspect ratio and approximate its physical diagonal through DPI; 8K uses a 7680-pixel long edge. 8K and other high resolutions require substantially more host memory and graphics performance and may not stream smoothly on every system. Click **Apply & Restart** to recreate Redroid with the new boot settings; Android restarts, while installed apps and data remain in the Docker-managed volume. Browser-saved settings are stored in the ignored `data/redroid-config.json` file and take precedence over the environment variable defaults on later starts.
 
 | Variable | Default | Description |
 | --- | --- | --- |

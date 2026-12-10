@@ -25,6 +25,12 @@ import type {
   RedroidConfig,
 } from '@kmp-emu/shared';
 import type { GradleLine } from '../hooks/useWorkbenchEvents';
+import {
+  findRedroidDisplayPreset,
+  getRedroidProfileDimensions,
+  REDROID_DISPLAY_PROFILES,
+  REDROID_RESOLUTION_PRESETS,
+} from '../constants/presets';
 
 export type DrawerTab = 'logs' | 'gradle' | 'diagnostics';
 
@@ -73,6 +79,8 @@ export const WorkbenchDrawer: React.FC<Props> = ({
     dpi: '320',
     gpuMode: 'guest' as RedroidConfig['gpuMode'],
   });
+  const [displayProfile, setDisplayProfile] = useState('custom');
+  const [resolutionPreset, setResolutionPreset] = useState('custom');
 
   const logsEndRef = useRef<HTMLDivElement | null>(null);
   const gradleEndRef = useRef<HTMLDivElement | null>(null);
@@ -85,12 +93,62 @@ export const WorkbenchDrawer: React.FC<Props> = ({
       dpi: String(env.redroidConfig.dpi),
       gpuMode: env.redroidConfig.gpuMode,
     });
+    const displayPreset = findRedroidDisplayPreset(
+      env.redroidConfig.width,
+      env.redroidConfig.height,
+      env.redroidConfig.dpi
+    );
+    setDisplayProfile(displayPreset?.profileId ?? 'custom');
+    setResolutionPreset(displayPreset?.resolutionId ?? 'custom');
   }, [
     env?.redroidConfig.width,
     env?.redroidConfig.height,
     env?.redroidConfig.dpi,
     env?.redroidConfig.gpuMode,
   ]);
+
+  const selectDisplayProfile = (profileId: string) => {
+    setDisplayProfile(profileId);
+    if (profileId === 'custom') {
+      setResolutionPreset('custom');
+      return;
+    }
+
+    const profile = REDROID_DISPLAY_PROFILES.find((item) => item.id === profileId);
+    if (!profile) return;
+    const resolution = REDROID_RESOLUTION_PRESETS.find((item) => item.id === resolutionPreset) ??
+      REDROID_RESOLUTION_PRESETS.find((item) => item.id === 'hd');
+    if (!resolution) return;
+
+    setResolutionPreset(resolution.id);
+    const dimensions = getRedroidProfileDimensions(profile, resolution.longEdge);
+    setRedroidSettings((current) => ({
+      ...current,
+      width: String(dimensions.width),
+      height: String(dimensions.height),
+      dpi: String(dimensions.dpi),
+    }));
+  };
+
+  const selectResolutionPreset = (resolutionId: string) => {
+    setResolutionPreset(resolutionId);
+    if (resolutionId === 'custom') return;
+
+    const resolution = REDROID_RESOLUTION_PRESETS.find((item) => item.id === resolutionId);
+    const profile =
+      REDROID_DISPLAY_PROFILES.find((item) => item.id === displayProfile) ??
+      REDROID_DISPLAY_PROFILES.find((item) => item.id === 'standard');
+    if (!resolution || !profile) return;
+
+    setDisplayProfile(profile.id);
+    const dimensions = getRedroidProfileDimensions(profile, resolution.longEdge);
+    setRedroidSettings((current) => ({
+      ...current,
+      width: String(dimensions.width),
+      height: String(dimensions.height),
+      dpi: String(dimensions.dpi),
+    }));
+  };
 
   useEffect(() => {
     if (open && activeTab === 'logs') {
@@ -511,7 +569,37 @@ export const WorkbenchDrawer: React.FC<Props> = ({
                   </div>
 
                   <form onSubmit={applyRedroidSettings} className="space-y-2.5">
-                    <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+                    <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+                      <label className="space-y-1 text-[11px] text-slate-400">
+                        <span className="block">Phone / device size</span>
+                        <select
+                          value={displayProfile}
+                          onChange={(event) => selectDisplayProfile(event.target.value)}
+                          className="w-full bg-slate-950 border border-slate-700 rounded-md px-2 py-[7px] text-xs text-slate-100 focus:outline-none focus:border-indigo-500"
+                        >
+                          <option value="custom">Custom dimensions</option>
+                          {REDROID_DISPLAY_PROFILES.map((profile) => (
+                            <option key={profile.id} value={profile.id}>
+                              {profile.name} ({profile.diagonal})
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label className="space-y-1 text-[11px] text-slate-400">
+                        <span className="block">Resolution</span>
+                        <select
+                          value={resolutionPreset}
+                          onChange={(event) => selectResolutionPreset(event.target.value)}
+                          className="w-full bg-slate-950 border border-slate-700 rounded-md px-2 py-[7px] text-xs text-slate-100 focus:outline-none focus:border-indigo-500"
+                        >
+                          <option value="custom">Custom</option>
+                          {REDROID_RESOLUTION_PRESETS.map((resolution) => (
+                            <option key={resolution.id} value={resolution.id}>
+                              {resolution.name}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
                       <label className="space-y-1 text-[11px] text-slate-400">
                         <span className="block">Width</span>
                         <input
@@ -521,9 +609,11 @@ export const WorkbenchDrawer: React.FC<Props> = ({
                           step="1"
                           required
                           value={redroidSettings.width}
-                          onChange={(event) =>
-                            setRedroidSettings((current) => ({ ...current, width: event.target.value }))
-                          }
+                          onChange={(event) => {
+                            setDisplayProfile('custom');
+                            setResolutionPreset('custom');
+                            setRedroidSettings((current) => ({ ...current, width: event.target.value }));
+                          }}
                           className="w-full bg-slate-950 border border-slate-700 rounded-md px-2 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-indigo-500"
                         />
                       </label>
@@ -536,9 +626,11 @@ export const WorkbenchDrawer: React.FC<Props> = ({
                           step="1"
                           required
                           value={redroidSettings.height}
-                          onChange={(event) =>
-                            setRedroidSettings((current) => ({ ...current, height: event.target.value }))
-                          }
+                          onChange={(event) => {
+                            setDisplayProfile('custom');
+                            setResolutionPreset('custom');
+                            setRedroidSettings((current) => ({ ...current, height: event.target.value }));
+                          }}
                           className="w-full bg-slate-950 border border-slate-700 rounded-md px-2 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-indigo-500"
                         />
                       </label>
@@ -547,13 +639,14 @@ export const WorkbenchDrawer: React.FC<Props> = ({
                         <input
                           type="number"
                           min="1"
-                          max="1000"
+                          max="2000"
                           step="1"
                           required
                           value={redroidSettings.dpi}
-                          onChange={(event) =>
-                            setRedroidSettings((current) => ({ ...current, dpi: event.target.value }))
-                          }
+                          onChange={(event) => {
+                            setDisplayProfile('custom');
+                            setRedroidSettings((current) => ({ ...current, dpi: event.target.value }));
+                          }}
                           className="w-full bg-slate-950 border border-slate-700 rounded-md px-2 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-indigo-500"
                         />
                       </label>
@@ -575,6 +668,11 @@ export const WorkbenchDrawer: React.FC<Props> = ({
                         </select>
                       </label>
                     </div>
+                    <p className="text-[11px] text-slate-500">
+                      Resolution presets preserve the selected device shape. 8K uses a 7680 px long edge and
+                      approximates the selected physical size using DPI; it needs substantially more memory
+                      and graphics performance.
+                    </p>
                     <div className="flex items-center justify-between gap-2">
                       <p className="text-[11px] text-slate-500">
                         Applying settings restarts Android. Installed apps and data are preserved.

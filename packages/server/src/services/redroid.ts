@@ -67,8 +67,8 @@ export class RedroidService {
     if (!Number.isSafeInteger(config.height) || config.height < 1 || config.height > 8192) {
       throw new Error('Display height must be an integer between 1 and 8192.');
     }
-    if (!Number.isSafeInteger(config.dpi) || config.dpi < 1 || config.dpi > 1000) {
-      throw new Error('Display DPI must be an integer between 1 and 1000.');
+    if (!Number.isSafeInteger(config.dpi) || config.dpi < 1 || config.dpi > 2000) {
+      throw new Error('Display DPI must be an integer between 1 and 2000.');
     }
     if (typeof config.armTranslation !== 'boolean') {
       throw new Error('ARM translation must be enabled or disabled.');
