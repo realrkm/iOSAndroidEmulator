@@ -123,7 +123,7 @@ adb connect 127.0.0.1:5555
 adb devices -l
 ```
 
-The default Redroid ADB endpoint is `127.0.0.1:5555`.
+The default Redroid ADB endpoint is `127.0.0.1:5555`. The Android pane mirrors the applied Redroid display profile and reconnects its stream after a display reconfiguration. Its device frame is scaled to the selected profile's approximate diagonal; Android resolution changes affect pixel detail/aspect ratio, not the physical size of the simulated phone.
 The workbench does not automatically select a connected physical phone. Redroid must be online before APK uploads target it; this prevents an APK from being silently installed on the wrong device. To deliberately select another ADB device, use `POST /api/android/select` with its serial.
 
 The Android device picker includes Google Pixel 11, Pixel 11 Pro, Pixel 11 Pro XL, and Pixel 11 Pro Fold cover/unfolded previews. The Redroid display controls also include those Pixel profiles, which change the guest display when applied and restarted.
@@ -137,7 +137,7 @@ The iOS pane provides an iPhone/iPad-style home screen for browser-rendered apps
 
 The built-in KMP showcase app demonstrates the shell. Native Apple `.ipa` and `.app` packages are not supported: they require macOS, Xcode, and Apple runtime tooling.
 
-The iOS-style shell includes iPhone 18 Pro, iPhone 18 Pro Max, and foldable iPhone Duo cover/unfolded preview profiles. These device shapes and dimensions are approximate browser previews, not official device specifications or native iOS simulators.
+The iOS-style shell includes iPhone 18 Pro, iPhone 18 Pro Max, and foldable iPhone Duo cover/unfolded preview profiles. Choose a model in the iOS pane to resize that browser preview. iOS profiles are independent of Redroid's Android-only display settings. These device shapes and dimensions are approximate browser previews, not official device specifications or native iOS simulators.
 
 ### KMP Gradle runner
 

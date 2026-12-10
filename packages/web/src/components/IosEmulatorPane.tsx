@@ -148,6 +148,10 @@ export const IosEmulatorPane: React.FC<Props> = ({
 
   const displayW = landscape ? preset.height : preset.width;
   const displayH = landscape ? preset.width : preset.height;
+  const deviceScale = Math.min((preset.diagonalInches ?? 6.3) / 6.3, 1.65);
+  const frameHeight = landscape
+    ? `min(${48 * deviceScale}vh, ${420 * deviceScale}px)`
+    : `min(${64 * deviceScale}vh, ${660 * deviceScale}px)`;
   const safeTop = landscape ? 18 : preset.safeAreaTop;
   const safeBottom = landscape ? 18 : preset.safeAreaBottom;
 
@@ -196,6 +200,9 @@ export const IosEmulatorPane: React.FC<Props> = ({
             }}
             className="bg-slate-800 border border-slate-700 text-slate-200 text-xs rounded-lg px-2 py-1.5 focus:outline-none focus:border-indigo-500"
           >
+            {!IOS_PRESETS.some((item) => item.id === preset.id) && (
+              <option value={preset.id}>{preset.name}</option>
+            )}
             {IOS_PRESETS.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}
@@ -234,7 +241,8 @@ export const IosEmulatorPane: React.FC<Props> = ({
             className="relative bg-black border-[7px] border-slate-800 shadow-2xl shadow-black/70 overflow-hidden flex flex-col transition-all duration-200"
             style={{
               aspectRatio: `${displayW} / ${displayH}`,
-              height: landscape ? 'min(48vh, 420px)' : 'min(64vh, 660px)',
+              height: frameHeight,
+              maxHeight: '100%',
               maxWidth: '100%',
               borderRadius: `${preset.cornerRadius}px`,
             }}

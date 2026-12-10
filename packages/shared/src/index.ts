@@ -75,6 +75,7 @@ export interface DevicePreset {
   name: string;
   width: number;
   height: number;
+  diagonalInches?: number;
   notch: 'dynamic-island' | 'notch' | 'punch-hole' | 'none';
   cornerRadius: number;
   safeAreaTop: number;

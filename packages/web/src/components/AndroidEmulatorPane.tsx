@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Camera,
@@ -17,9 +17,16 @@ import {
   Wifi,
 } from 'lucide-react';
 import type { AndroidInstallResult, DevicePreset, EnvironmentStatus } from '@kmp-emu/shared';
-import { ANDROID_PRESETS } from '../constants/presets';
+import { ANDROID_PRESETS, findRedroidDisplayPreset } from '../constants/presets';
 import { useWebRtcAndroid } from '../hooks/useWebRtcAndroid';
 import { classifyDropEvent } from '../utils/dropHelper';
+
+const REDROID_PREVIEW_PRESET_IDS: Record<string, string> = {
+  compact: 'pixel-compact',
+  standard: 'pixel-8',
+  large: 'pixel-11-pro-xl',
+  tablet: 'pixel-tablet',
+};
 
 interface Props {
   env: EnvironmentStatus | null;
@@ -65,8 +72,60 @@ export const AndroidEmulatorPane: React.FC<Props> = ({
   const activeSerial = env?.activeAndroidSerial ?? null;
   const { videoRef, streamState, reconnect, sendInput } = useWebRtcAndroid(activeSerial);
 
+  useEffect(() => {
+    const config = env?.redroidConfig;
+    if (!config) return;
+
+    const displayPreset = findRedroidDisplayPreset(config.width, config.height, config.dpi);
+    const presetId = displayPreset
+      ? (REDROID_PREVIEW_PRESET_IDS[displayPreset.profileId] ?? displayPreset.profileId)
+      : null;
+    const matchingPreset = presetId ? ANDROID_PRESETS.find((item) => item.id === presetId) : undefined;
+    if (matchingPreset) {
+      setPreset(matchingPreset);
+      return;
+    }
+
+    setPreset({
+      id: 'redroid-custom-display',
+      platform: 'android',
+      name: `Custom Redroid display (${config.width}×${config.height})`,
+      width: config.width,
+      height: config.height,
+      diagonalInches: Math.hypot(config.width, config.height) / config.dpi,
+      notch: 'none',
+      cornerRadius: 24,
+      safeAreaTop: 20,
+      safeAreaBottom: 16,
+    });
+  }, [env?.redroidConfig.width, env?.redroidConfig.height, env?.redroidConfig.dpi]);
+
+  const previousDisplayConfig = useRef<string | null>(null);
+  useEffect(() => {
+    const config = env?.redroidConfig;
+    if (!config) return;
+    const displayConfig = `${config.width}x${config.height}@${config.dpi}`;
+    const changed = previousDisplayConfig.current !== null && previousDisplayConfig.current !== displayConfig;
+    previousDisplayConfig.current = displayConfig;
+    if (!changed || env.redroidState !== 'running' || !activeSerial) return;
+
+    const timer = window.setTimeout(reconnect, 1000);
+    return () => window.clearTimeout(timer);
+  }, [
+    activeSerial,
+    env?.redroidConfig.width,
+    env?.redroidConfig.height,
+    env?.redroidConfig.dpi,
+    env?.redroidState,
+    reconnect,
+  ]);
+
   const displayW = landscape ? preset.height : preset.width;
   const displayH = landscape ? preset.width : preset.height;
+  const deviceScale = Math.min((preset.diagonalInches ?? 6.3) / 6.3, 1.65);
+  const frameHeight = landscape
+    ? `min(${48 * deviceScale}vh, ${420 * deviceScale}px)`
+    : `min(${64 * deviceScale}vh, ${660 * deviceScale}px)`;
 
   const uploadApk = async (file: File) => {
     setInstalling(true);
@@ -314,6 +373,9 @@ export const AndroidEmulatorPane: React.FC<Props> = ({
             }}
             className="bg-slate-800 border border-slate-700 text-slate-200 text-xs rounded-lg px-2 py-1.5 focus:outline-none focus:border-emerald-500"
           >
+            {!ANDROID_PRESETS.some((item) => item.id === preset.id) && (
+              <option value={preset.id}>{preset.name}</option>
+            )}
             {ANDROID_PRESETS.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}
@@ -352,7 +414,8 @@ export const AndroidEmulatorPane: React.FC<Props> = ({
             className="relative bg-slate-950 border-[6px] border-slate-800 shadow-2xl shadow-black/70 overflow-hidden flex flex-col transition-all duration-200"
             style={{
               aspectRatio: `${displayW} / ${displayH}`,
-              height: landscape ? 'min(48vh, 420px)' : 'min(64vh, 660px)',
+              height: frameHeight,
+              maxHeight: '100%',
               maxWidth: '100%',
               borderRadius: `${preset.cornerRadius}px`,
             }}
