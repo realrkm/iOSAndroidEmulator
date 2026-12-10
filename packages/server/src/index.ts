@@ -101,9 +101,28 @@ app.get('/api/env', async () => {
   return env;
 });
 
-app.post<{ Body: Partial<RedroidConfig> }>('/api/env/redroid/config', async (req) => {
-  const updated = redroidService.updateConfig(req.body || {});
-  return { ok: true, config: updated };
+app.post<{ Body: Partial<RedroidConfig> }>('/api/env/redroid/config', async (req, reply) => {
+  try {
+    const updated = redroidService.updateConfig(req.body || {});
+    return { ok: true, config: updated };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    return reply.code(400).send({ ok: false, message });
+  }
+});
+
+app.post<{ Body: Partial<RedroidConfig> }>('/api/env/redroid/reconfigure', async (req, reply) => {
+  let config: RedroidConfig;
+  try {
+    config = redroidService.updateConfig(req.body || {});
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    return reply.code(400).send({ ok: false, message });
+  }
+
+  const result = await redroidService.restart();
+  const env = await refreshAndBroadcastEnv();
+  return { ...result, config, env };
 });
 
 app.post('/api/env/redroid/start', async () => {

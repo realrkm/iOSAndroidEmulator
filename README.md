@@ -150,7 +150,7 @@ Build tasks can be specified in the runner. Android output is installed when a d
 
 ## Configuration
 
-Redroid defaults can be set with environment variables before starting the application. Some settings are also visible in the workbench’s environment/setup panel.
+Redroid defaults can be set with environment variables before starting the application. You can also change display width, display height, DPI, and GPU mode in **Setup & Diagnostics → Redroid 13 Docker Controls**. Click **Apply & Restart** to recreate Redroid with the new boot settings; Android restarts, while installed apps and data remain in the Docker-managed volume. Browser-saved settings are stored in the ignored `data/redroid-config.json` file and take precedence over the environment variable defaults on later starts.
 
 | Variable | Default | Description |
 | --- | --- | --- |

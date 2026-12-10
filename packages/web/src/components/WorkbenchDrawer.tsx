@@ -9,13 +9,21 @@ import {
   Loader2,
   Play,
   RefreshCw,
+  Save,
   Square,
   Terminal,
   Trash2,
   Wrench,
   XCircle,
 } from 'lucide-react';
-import type { EnvironmentStatus, GradleBuildResult, LogEntry, LogSource, Platform } from '@kmp-emu/shared';
+import type {
+  EnvironmentStatus,
+  GradleBuildResult,
+  LogEntry,
+  LogSource,
+  Platform,
+  RedroidConfig,
+} from '@kmp-emu/shared';
 import type { GradleLine } from '../hooks/useWorkbenchEvents';
 
 export type DrawerTab = 'logs' | 'gradle' | 'diagnostics';
@@ -59,9 +67,30 @@ export const WorkbenchDrawer: React.FC<Props> = ({
   const [iosTask, setIosTask] = useState('');
   const [building, setBuilding] = useState(false);
   const [redroidBusy, setRedroidBusy] = useState(false);
+  const [redroidSettings, setRedroidSettings] = useState({
+    width: '720',
+    height: '1600',
+    dpi: '320',
+    gpuMode: 'guest' as RedroidConfig['gpuMode'],
+  });
 
   const logsEndRef = useRef<HTMLDivElement | null>(null);
   const gradleEndRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!env) return;
+    setRedroidSettings({
+      width: String(env.redroidConfig.width),
+      height: String(env.redroidConfig.height),
+      dpi: String(env.redroidConfig.dpi),
+      gpuMode: env.redroidConfig.gpuMode,
+    });
+  }, [
+    env?.redroidConfig.width,
+    env?.redroidConfig.height,
+    env?.redroidConfig.dpi,
+    env?.redroidConfig.gpuMode,
+  ]);
 
   useEffect(() => {
     if (open && activeTab === 'logs') {
@@ -136,6 +165,32 @@ export const WorkbenchDrawer: React.FC<Props> = ({
       const data = (await res.json()) as { ok: boolean; message: string };
       onNotify(data.ok ? 'success' : 'error', data.message);
       await onRefreshEnv();
+    } catch (err) {
+      onNotify('error', String(err));
+    } finally {
+      setRedroidBusy(false);
+    }
+  };
+
+  const applyRedroidSettings = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setRedroidBusy(true);
+    try {
+      const res = await fetch('/api/env/redroid/reconfigure', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          width: Number(redroidSettings.width),
+          height: Number(redroidSettings.height),
+          dpi: Number(redroidSettings.dpi),
+          gpuMode: redroidSettings.gpuMode,
+        }),
+      });
+      const data = (await res.json()) as { ok: boolean; message: string };
+      onNotify(data.ok ? 'success' : 'error', data.message);
+      await onRefreshEnv();
+    } catch (err) {
+      onNotify('error', String(err));
     } finally {
       setRedroidBusy(false);
     }
@@ -454,6 +509,90 @@ export const WorkbenchDrawer: React.FC<Props> = ({
                       {env?.redroidConfig.width}x{env?.redroidConfig.height} ({env?.redroidConfig.gpuMode})
                     </span>
                   </div>
+
+                  <form onSubmit={applyRedroidSettings} className="space-y-2.5">
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+                      <label className="space-y-1 text-[11px] text-slate-400">
+                        <span className="block">Width</span>
+                        <input
+                          type="number"
+                          min="1"
+                          max="8192"
+                          step="1"
+                          required
+                          value={redroidSettings.width}
+                          onChange={(event) =>
+                            setRedroidSettings((current) => ({ ...current, width: event.target.value }))
+                          }
+                          className="w-full bg-slate-950 border border-slate-700 rounded-md px-2 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-indigo-500"
+                        />
+                      </label>
+                      <label className="space-y-1 text-[11px] text-slate-400">
+                        <span className="block">Height</span>
+                        <input
+                          type="number"
+                          min="1"
+                          max="8192"
+                          step="1"
+                          required
+                          value={redroidSettings.height}
+                          onChange={(event) =>
+                            setRedroidSettings((current) => ({ ...current, height: event.target.value }))
+                          }
+                          className="w-full bg-slate-950 border border-slate-700 rounded-md px-2 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-indigo-500"
+                        />
+                      </label>
+                      <label className="space-y-1 text-[11px] text-slate-400">
+                        <span className="block">DPI</span>
+                        <input
+                          type="number"
+                          min="1"
+                          max="1000"
+                          step="1"
+                          required
+                          value={redroidSettings.dpi}
+                          onChange={(event) =>
+                            setRedroidSettings((current) => ({ ...current, dpi: event.target.value }))
+                          }
+                          className="w-full bg-slate-950 border border-slate-700 rounded-md px-2 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-indigo-500"
+                        />
+                      </label>
+                      <label className="space-y-1 text-[11px] text-slate-400">
+                        <span className="block">GPU mode</span>
+                        <select
+                          value={redroidSettings.gpuMode}
+                          onChange={(event) => {
+                            const gpuMode = event.target.value;
+                            if (gpuMode === 'guest' || gpuMode === 'host' || gpuMode === 'auto') {
+                              setRedroidSettings((current) => ({ ...current, gpuMode }));
+                            }
+                          }}
+                          className="w-full bg-slate-950 border border-slate-700 rounded-md px-2 py-[7px] text-xs text-slate-100 focus:outline-none focus:border-indigo-500"
+                        >
+                          <option value="guest">guest</option>
+                          <option value="host">host</option>
+                          <option value="auto">auto</option>
+                        </select>
+                      </label>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-[11px] text-slate-500">
+                        Applying settings restarts Android. Installed apps and data are preserved.
+                      </p>
+                      <button
+                        type="submit"
+                        disabled={redroidBusy}
+                        className="inline-flex shrink-0 items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-45 text-white text-xs font-medium cursor-pointer"
+                      >
+                        {redroidBusy ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <Save className="w-3.5 h-3.5" />
+                        )}
+                        Apply &amp; Restart
+                      </button>
+                    </div>
+                  </form>
 
                   <label className="flex items-center justify-between text-xs text-slate-300 cursor-pointer">
                     <span>Enable ARM ABI properties (for ARM translation images)</span>

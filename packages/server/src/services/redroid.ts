@@ -1,5 +1,8 @@
 import { execFile } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
 import { promisify } from 'node:util';
+import { fileURLToPath } from 'node:url';
 import type { RedroidConfig } from '@kmp-emu/shared';
 import { logHub } from '../utils/logger.js';
 import { adbService } from './adb.js';
@@ -7,6 +10,8 @@ import { DEFAULT_REDROID_CONFIG, findDockerPath } from './environment.js';
 
 const execFileAsync = promisify(execFile);
 const REDROID_DATA_VOLUME = 'kmp-redroid-data';
+const DATA_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../data');
+const CONFIG_FILE = path.join(DATA_DIR, 'redroid-config.json');
 const REDROID_NETFILTER_MODULES = [
   'iptable_filter',
   'ip6table_filter',
@@ -24,17 +29,64 @@ export class RedroidService {
   private config: RedroidConfig = { ...DEFAULT_REDROID_CONFIG };
   private readonly containerName = 'kmp-redroid-android13';
   private startPromise: Promise<{ ok: boolean; message: string }> | null = null;
+  private restartPromise: Promise<{ ok: boolean; message: string }> | null = null;
+
+  constructor() {
+    if (existsSync(CONFIG_FILE)) {
+      const savedConfig = JSON.parse(readFileSync(CONFIG_FILE, 'utf8')) as Partial<RedroidConfig>;
+      this.config = this.validateConfig({ ...this.config, ...savedConfig });
+    }
+  }
 
   getConfig(): RedroidConfig {
     return { ...this.config };
   }
 
   updateConfig(partial: Partial<RedroidConfig>): RedroidConfig {
-    this.config = { ...this.config, ...partial };
+    const updated = this.validateConfig({ ...this.config, ...partial });
+    mkdirSync(DATA_DIR, { recursive: true });
+    const temporaryFile = `${CONFIG_FILE}.${process.pid}.tmp`;
+    writeFileSync(temporaryFile, `${JSON.stringify(updated, null, 2)}\n`, 'utf8');
+    renameSync(temporaryFile, CONFIG_FILE);
+    this.config = updated;
     return this.getConfig();
   }
 
+  private validateConfig(config: RedroidConfig): RedroidConfig {
+    if (typeof config.image !== 'string' || !config.image.trim()) {
+      throw new Error('Redroid image must be a non-empty string.');
+    }
+    if (!Number.isSafeInteger(config.port) || config.port < 1 || config.port > 65535) {
+      throw new Error('ADB port must be an integer between 1 and 65535.');
+    }
+    if (!Number.isSafeInteger(config.width) || config.width < 1 || config.width > 8192) {
+      throw new Error('Display width must be an integer between 1 and 8192.');
+    }
+    if (!Number.isSafeInteger(config.height) || config.height < 1 || config.height > 8192) {
+      throw new Error('Display height must be an integer between 1 and 8192.');
+    }
+    if (!Number.isSafeInteger(config.dpi) || config.dpi < 1 || config.dpi > 1000) {
+      throw new Error('Display DPI must be an integer between 1 and 1000.');
+    }
+    if (typeof config.armTranslation !== 'boolean') {
+      throw new Error('ARM translation must be enabled or disabled.');
+    }
+    if (!['guest', 'host', 'auto'].includes(config.gpuMode)) {
+      throw new Error('GPU mode must be guest, host, or auto.');
+    }
+    return {
+      image: config.image,
+      port: config.port,
+      width: config.width,
+      height: config.height,
+      dpi: config.dpi,
+      armTranslation: config.armTranslation,
+      gpuMode: config.gpuMode,
+    };
+  }
+
   async start(): Promise<{ ok: boolean; message: string }> {
+    if (this.restartPromise) return this.restartPromise;
     if (this.startPromise) return this.startPromise;
 
     const starting = this.startInternal();
@@ -218,6 +270,64 @@ export class RedroidService {
   private async reconnectAdb(serial: string): Promise<void> {
     await adbService.exec(['disconnect', serial], undefined, 6000);
     await adbService.connect(serial);
+  }
+
+  async restart(): Promise<{ ok: boolean; message: string }> {
+    if (this.startPromise) {
+      return { ok: false, message: 'Redroid is already starting. Wait for startup to finish before applying settings.' };
+    }
+
+    if (this.restartPromise) return this.restartPromise;
+
+    const restarting = this.restartInternal();
+    this.restartPromise = restarting;
+    try {
+      return await restarting;
+    } finally {
+      if (this.restartPromise === restarting) this.restartPromise = null;
+    }
+  }
+
+  private async restartInternal(): Promise<{ ok: boolean; message: string }> {
+    const docker = await findDockerPath();
+    if (!docker) return { ok: false, message: 'Docker Desktop not found.' };
+
+    try {
+      const state = await this.getContainerState(docker);
+      if (state) {
+        const dataMount = await this.getContainerDataMount(docker);
+        if (dataMount?.type !== 'volume' || dataMount.name !== REDROID_DATA_VOLUME) {
+          return {
+            ok: false,
+            message: `Existing Redroid container has an unexpected /data mount (${dataMount?.type ?? 'missing'}). It was left unchanged.`,
+          };
+        }
+        const serial = `127.0.0.1:${this.config.port}`;
+        try {
+          await adbService.exec(['disconnect', serial], undefined, 6000);
+        } catch (err) {
+          const message = err instanceof Error ? err.message : String(err);
+          logHub.push('system', 'warn', 'Redroid', `Could not disconnect ADB before restart: ${message}`);
+        }
+        await execFileAsync(docker, ['rm', '-f', this.containerName], {
+          timeout: 30000,
+          windowsHide: true,
+        });
+      }
+
+      logHub.push('system', 'info', 'Redroid', 'Recreating Redroid with the updated display and GPU settings.');
+      const starting = this.startInternal();
+      this.startPromise = starting;
+      try {
+        return await starting;
+      } finally {
+        if (this.startPromise === starting) this.startPromise = null;
+      }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      logHub.push('system', 'error', 'Redroid', `Failed to apply Redroid settings: ${message}`);
+      return { ok: false, message };
+    }
   }
 
   private async getContainerState(docker: string): Promise<string | null> {
