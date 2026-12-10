@@ -5,7 +5,7 @@ import { logHub } from '../utils/logger.js';
 import { findAapt2Path, findAdbPath } from './environment.js';
 
 const execFileAsync = promisify(execFile);
-const APK_INSTALL_TIMEOUT_MS = 90_000;
+const APK_INSTALL_TIMEOUT_MS = 180_000;
 
 type ExecFileFailure = NodeJS.ErrnoException & {
   stderr?: string;

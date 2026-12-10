@@ -205,18 +205,18 @@ data/                   Local emulator state, uploads, and installed apps
 
 Wait for Android to finish booting, then check `adb devices -l`. If it remains offline, inspect the Redroid container and host-kernel prerequisites. A container marked “running” does not guarantee that Android or ADB has completed startup.
 
-On Windows, **Start Redroid** loads the available filter and mangle modules in the Docker Desktop WSL kernel. If it loads any modules while the container is already running, it restarts the container so Android networking can initialize with them. Android data remains in `data/redroid`.
+On Windows, **Start Redroid** loads available filter, raw, NAT, and mangle modules in the Docker Desktop WSL kernel. If it loads any modules while the container is already running, it restarts the container so Android networking can initialize with them. If Android is booted but ADB shell checks fail, startup resets and reconnects Redroid's ADB transport once. Android data remains in `data/redroid`.
 
 ### `iptables-restore: unable to initialize table 'filter'`
 
-This indicates that Android’s networking service cannot access the expected legacy netfilter table from the host kernel. Check that the Docker/WSL2 kernel provides the required netfilter support and modules. On Windows, use **Start Redroid** to load the available kernel modules and restart the guest. If the required modules are absent from the kernel, use a WSL2 kernel/modules image that includes them. This is a host-kernel configuration issue; changing the Android app or APK will not add kernel features.
+This indicates that Android’s networking service cannot access the expected legacy netfilter tables from the host kernel. Check that the Docker/WSL2 kernel provides the required netfilter support and modules. On Windows, use **Start Redroid** to load available kernel modules and restart the guest. If the required modules are absent from the kernel, use a WSL2 kernel/modules image that includes them. This is a host-kernel configuration issue; changing the Android app or APK will not add kernel features.
 
 ### APK upload or install fails
 
 - Confirm the API responds at [http://localhost:4100/api/health](http://localhost:4100/api/health).
 - Confirm the workbench is using the Vite URL and that the API process is still running.
 - Check that `adb devices -l` reports the target as `device`.
-- Review the APK and Android logs in the workbench. Install errors include ADB output and report when the install command times out.
+- Review the APK and Android logs in the workbench. Install errors include ADB output and report when the install command times out (after up to 180 seconds for large APKs).
 - Ensure the APK is compatible with the Android version and ABI exposed by the Redroid image.
 
 ### Docker reports a container-name conflict

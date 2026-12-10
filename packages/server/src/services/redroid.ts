@@ -11,6 +11,10 @@ const execFileAsync = promisify(execFile);
 const REDROID_NETFILTER_MODULES = [
   'iptable_filter',
   'ip6table_filter',
+  'iptable_raw',
+  'ip6table_raw',
+  'iptable_nat',
+  'ip6table_nat',
   'iptable_mangle',
   'ip6table_mangle',
   'xt_mark',
@@ -127,19 +131,35 @@ export class RedroidService {
       await adbService.connect(serial);
 
       let bootCompleted = false;
+      let adbRecoveryAttempted = false;
       let lastBootStatus = 'no response';
       for (let i = 0; i < 15; i++) {
         await new Promise((r) => setTimeout(r, 1500));
         try {
           const boot = await adbService.exec(['shell', 'getprop', 'sys.boot_completed'], serial, 3000);
-          lastBootStatus = boot.trim() || 'empty response';
-          if (lastBootStatus === '1') {
+          const bootStatus = boot.trim();
+          lastBootStatus = bootStatus || 'empty response';
+          if (bootStatus === '1') {
             logHub.push('android', 'info', 'Redroid', 'Android 13 boot completed.');
             bootCompleted = true;
             break;
           }
+          if (!bootStatus && !adbRecoveryAttempted) {
+            adbRecoveryAttempted = true;
+            await this.reconnectAdb(serial);
+          }
         } catch (err) {
           lastBootStatus = err instanceof Error ? err.message : String(err);
+          if (!adbRecoveryAttempted) {
+            adbRecoveryAttempted = true;
+            try {
+              await this.reconnectAdb(serial);
+            } catch (reconnectError) {
+              const reconnectMessage =
+                reconnectError instanceof Error ? reconnectError.message : String(reconnectError);
+              lastBootStatus += `; ADB reconnect failed: ${reconnectMessage}`;
+            }
+          }
         }
       }
 
@@ -177,6 +197,11 @@ export class RedroidService {
       { timeout: 15000, windowsHide: true }
     );
     return result.stdout.trim().split(/\s+/).filter(Boolean);
+  }
+
+  private async reconnectAdb(serial: string): Promise<void> {
+    await adbService.exec(['disconnect', serial], undefined, 6000);
+    await adbService.connect(serial);
   }
 
   private async getContainerState(docker: string): Promise<string | null> {
