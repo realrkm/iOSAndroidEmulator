@@ -56,6 +56,22 @@ flowchart TD
     IosRun --> Logs
 ```
 
+    ### Emulator views
+
+    The workbench can show Android and iOS side by side, or expand either emulator to fill the workspace.
+
+    **Side-by-side Android and iOS**
+
+    ![Android and iOS emulators displayed side by side](docs/images/workbench-split-view.png)
+
+    **Android focused view**
+
+    ![Android emulator expanded to fill the workspace](docs/images/android-focused-view.png)
+
+    **iPhone focused view**
+
+    ![iOS-style iPhone shell expanded to fill the workspace](docs/images/ios-focused-view.png)
+
 ## Requirements
 
 - Windows 11 (the included launcher and Redroid setup are Windows-oriented)
