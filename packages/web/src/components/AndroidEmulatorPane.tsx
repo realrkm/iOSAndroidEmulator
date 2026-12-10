@@ -307,6 +307,7 @@ export const AndroidEmulatorPane: React.FC<Props> = ({
         <div className="flex items-center gap-1.5">
           <select
             value={preset.id}
+            title="Approximate device preview proportions"
             onChange={(e) => {
               const found = ANDROID_PRESETS.find((p) => p.id === e.target.value);
               if (found) setPreset(found);
