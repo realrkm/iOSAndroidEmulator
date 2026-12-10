@@ -205,9 +205,11 @@ data/                   Local emulator state, uploads, and installed apps
 
 Wait for Android to finish booting, then check `adb devices -l`. If it remains offline, inspect the Redroid container and host-kernel prerequisites. A container marked “running” does not guarantee that Android or ADB has completed startup.
 
+On Windows, **Start Redroid** loads the available filter and mangle modules in the Docker Desktop WSL kernel. If it loads any modules while the container is already running, it restarts the container so Android networking can initialize with them. Android data remains in `data/redroid`.
+
 ### `iptables-restore: unable to initialize table 'filter'`
 
-This indicates that Android’s networking service cannot access the expected legacy netfilter table from the host kernel. Check that the Docker/WSL2 kernel provides the required netfilter support and modules. This is a host-kernel configuration issue; changing the Android app or APK will not add kernel features.
+This indicates that Android’s networking service cannot access the expected legacy netfilter table from the host kernel. Check that the Docker/WSL2 kernel provides the required netfilter support and modules. On Windows, use **Start Redroid** to load the available kernel modules and restart the guest. If the required modules are absent from the kernel, use a WSL2 kernel/modules image that includes them. This is a host-kernel configuration issue; changing the Android app or APK will not add kernel features.
 
 ### APK upload or install fails
 

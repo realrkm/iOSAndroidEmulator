@@ -8,6 +8,14 @@ import { adbService } from './adb.js';
 import { DEFAULT_REDROID_CONFIG, findDockerPath } from './environment.js';
 
 const execFileAsync = promisify(execFile);
+const REDROID_NETFILTER_MODULES = [
+  'iptable_filter',
+  'ip6table_filter',
+  'iptable_mangle',
+  'ip6table_mangle',
+  'xt_mark',
+  'xt_bpf',
+];
 
 export class RedroidService {
   private config: RedroidConfig = { ...DEFAULT_REDROID_CONFIG };
@@ -52,8 +60,23 @@ export class RedroidService {
     try {
       logHub.push('system', 'info', 'Redroid', `Starting ${this.containerName} (${this.config.image})...`);
 
+      const loadedModules = await this.loadNetfilterModules();
+      if (loadedModules.length > 0) {
+        logHub.push(
+          'system',
+          'info',
+          'Redroid',
+          `Loaded Docker Desktop WSL kernel modules: ${loadedModules.join(', ')}`
+        );
+      }
+
       const state = await this.getContainerState(docker);
-      if (state && state !== 'running') {
+      if (state === 'running' && loadedModules.length > 0) {
+        await execFileAsync(docker, ['restart', '--timeout', '20', this.containerName], {
+          timeout: 30000,
+          windowsHide: true,
+        });
+      } else if (state && state !== 'running') {
         await execFileAsync(docker, ['start', this.containerName], {
           timeout: 15000,
           windowsHide: true,
@@ -131,6 +154,27 @@ export class RedroidService {
       logHub.push('system', 'error', 'Redroid', `Failed to start Redroid: ${msg}`);
       return { ok: false, message: msg };
     }
+  }
+
+  private async loadNetfilterModules(): Promise<string[]> {
+    if (process.platform !== 'win32') return [];
+
+    const moduleList = REDROID_NETFILTER_MODULES.join(' ');
+    const script = [
+      'loaded=""',
+      `for module in ${moduleList}; do`,
+      '  if grep -q "^$module " /proc/modules; then continue; fi',
+      '  /sbin/modprobe "$module"',
+      '  if grep -q "^$module " /proc/modules; then loaded="$loaded $module"; fi',
+      'done',
+      'printf "%s" "$loaded"',
+    ].join('\n');
+    const result = await execFileAsync(
+      'wsl.exe',
+      ['-d', 'docker-desktop', '-u', 'root', '-e', 'sh', '-c', script],
+      { timeout: 15000, windowsHide: true }
+    );
+    return result.stdout.trim().split(/\s+/).filter(Boolean);
   }
 
   private async getContainerState(docker: string): Promise<string | null> {
