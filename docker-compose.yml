@@ -6,10 +6,14 @@ services:
     ports:
       - "${REDROID_ADB_PORT:-5555}:5555"
     volumes:
-      - ./data/redroid:/data
+      - redroid-data:/data
     command:
       - androidboot.redroid_width=${REDROID_WIDTH:-720}
       - androidboot.redroid_height=${REDROID_HEIGHT:-1600}
       - androidboot.redroid_dpi=${REDROID_DPI:-320}
       - androidboot.redroid_gpu_mode=${REDROID_GPU_MODE:-guest}
     restart: unless-stopped
+
+volumes:
+  redroid-data:
+    name: kmp-redroid-data

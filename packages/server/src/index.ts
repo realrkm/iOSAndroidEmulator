@@ -107,7 +107,7 @@ app.post<{ Body: Partial<RedroidConfig> }>('/api/env/redroid/config', async (req
 });
 
 app.post('/api/env/redroid/start', async () => {
-  const result = await redroidService.start(ROOT_DIR);
+  const result = await redroidService.start();
   const env = await refreshAndBroadcastEnv();
   return { ...result, env };
 });

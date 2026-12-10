@@ -162,7 +162,7 @@ Redroid defaults can be set with environment variables before starting the appli
 | `REDROID_GPU_MODE` | `guest` | Redroid GPU mode (`guest`, `host`, or `auto`) |
 | `REDROID_ARM_TRANSLATION` | `false` | Enable the service’s ARM ABI translation options |
 
-The Compose service persists Android state under `data/redroid`. If you change the ADB port, use the same port when connecting ADB.
+The Compose service persists Android state in the Docker-managed `kmp-redroid-data` volume. This keeps Android's Linux filesystem semantics intact on Windows. If you change the ADB port, use the same port when connecting ADB.
 
 ## API and live connections
 
@@ -194,10 +194,10 @@ scripts/
   start.ps1             Windows launcher
   setup-redroid-wsl.ps1 WSL2/Docker/ADB preflight checks
 docker-compose.yml      Redroid service configuration
-data/                   Local emulator state, uploads, and installed apps
+data/                   Uploads, iOS shell apps, and legacy Android data backup
 ```
 
-`data/` contains runtime state and user-provided app content. It is local and should not be committed or published.
+`data/` contains uploads and user-provided app content. It is local and should not be committed or published. Android runtime state lives in the Docker-managed volume; if the workbench replaces an older Windows bind-mounted container, its existing `data/redroid` directory is left untouched as a backup and is not automatically migrated.
 
 ## Troubleshooting
 
@@ -205,11 +205,15 @@ data/                   Local emulator state, uploads, and installed apps
 
 Wait for Android to finish booting, then check `adb devices -l`. If it remains offline, inspect the Redroid container and host-kernel prerequisites. A container marked “running” does not guarantee that Android or ADB has completed startup.
 
-On Windows, **Start Redroid** loads available filter, raw, NAT, and mangle modules in the Docker Desktop WSL kernel. If it loads any modules while the container is already running, it restarts the container so Android networking can initialize with them. If Android is booted but ADB shell checks fail, startup resets and reconnects Redroid's ADB transport once. Android data remains in `data/redroid`.
+On Windows, **Start Redroid** loads available filter, raw, NAT, and mangle modules in the Docker Desktop WSL kernel. If it loads any modules while the container is already running, it restarts the container so Android networking can initialize with them. If Android is booted but ADB shell checks fail, startup resets and reconnects Redroid's ADB transport once.
 
 ### `iptables-restore: unable to initialize table 'filter'`
 
 This indicates that Android’s networking service cannot access the expected legacy netfilter tables from the host kernel. Check that the Docker/WSL2 kernel provides the required netfilter support and modules. On Windows, use **Start Redroid** to load available kernel modules and restart the guest. If the required modules are absent from the kernel, use a WSL2 kernel/modules image that includes them. This is a host-kernel configuration issue; changing the Android app or APK will not add kernel features.
+
+### APK install hangs or reports missing `/data/user/0` directories
+
+Android app installation requires a Linux-compatible `/data` filesystem. The workbench uses the Docker-managed `kmp-redroid-data` volume for this. When replacing an older Windows bind mount, **Start Redroid** keeps the old `data/redroid` directory as a backup and starts a fresh Android data volume; previous apps and settings are not automatically migrated.
 
 ### APK upload or install fails
 
@@ -238,7 +242,7 @@ The repository is an npm workspace containing the shared types, server, and web 
 
 ## Security and data handling
 
-- Redroid runs as a privileged Docker container and mounts `data/redroid`; treat it as a local development environment.
+- Redroid runs as a privileged Docker container with a Docker-managed data volume; treat it as a local development environment.
 - Keep the API, Vite server, and ADB port bound to trusted local interfaces. Do not expose them directly to the internet.
-- Uploaded APKs, installed iOS-shell apps, emulator state, and other runtime data are stored under `data/` and are excluded from source control.
+- Uploaded APKs, installed iOS-shell apps, and the legacy Android data backup are stored under `data/` and are excluded from source control. Live Android state is stored in the `kmp-redroid-data` Docker volume.
 - Do not upload apps or project files that you do not have permission to use.

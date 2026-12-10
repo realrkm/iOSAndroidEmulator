@@ -1,6 +1,4 @@
 import { execFile } from 'node:child_process';
-import { existsSync, mkdirSync } from 'node:fs';
-import path from 'node:path';
 import { promisify } from 'node:util';
 import type { RedroidConfig } from '@kmp-emu/shared';
 import { logHub } from '../utils/logger.js';
@@ -8,6 +6,7 @@ import { adbService } from './adb.js';
 import { DEFAULT_REDROID_CONFIG, findDockerPath } from './environment.js';
 
 const execFileAsync = promisify(execFile);
+const REDROID_DATA_VOLUME = 'kmp-redroid-data';
 const REDROID_NETFILTER_MODULES = [
   'iptable_filter',
   'ip6table_filter',
@@ -35,10 +34,10 @@ export class RedroidService {
     return this.getConfig();
   }
 
-  async start(rootDir: string): Promise<{ ok: boolean; message: string }> {
+  async start(): Promise<{ ok: boolean; message: string }> {
     if (this.startPromise) return this.startPromise;
 
-    const starting = this.startInternal(rootDir);
+    const starting = this.startInternal();
     this.startPromise = starting;
     try {
       return await starting;
@@ -47,18 +46,13 @@ export class RedroidService {
     }
   }
 
-  private async startInternal(rootDir: string): Promise<{ ok: boolean; message: string }> {
+  private async startInternal(): Promise<{ ok: boolean; message: string }> {
     const docker = await findDockerPath();
     if (!docker) {
       return {
         ok: false,
         message: 'Docker Desktop not found. Install Docker Desktop (WSL2 backend) first.',
       };
-    }
-
-    const dataDir = path.join(rootDir, 'data', 'redroid');
-    if (!existsSync(dataDir)) {
-      mkdirSync(dataDir, { recursive: true });
     }
 
     try {
@@ -74,7 +68,29 @@ export class RedroidService {
         );
       }
 
-      const state = await this.getContainerState(docker);
+      let state = await this.getContainerState(docker);
+      if (state) {
+        const dataMount = await this.getContainerDataMount(docker);
+        if (dataMount?.type === 'bind') {
+          logHub.push(
+            'system',
+            'warn',
+            'Redroid',
+            `Recreating ${this.containerName} with Docker volume ${REDROID_DATA_VOLUME}; the existing data/redroid directory will remain as a backup.`
+          );
+          await execFileAsync(docker, ['rm', '-f', this.containerName], {
+            timeout: 30000,
+            windowsHide: true,
+          });
+          state = null;
+        } else if (dataMount?.type !== 'volume' || dataMount.name !== REDROID_DATA_VOLUME) {
+          return {
+            ok: false,
+            message: `Existing Redroid container has an unexpected /data mount (${dataMount?.type ?? 'missing'}). It was left unchanged.`,
+          };
+        }
+      }
+
       if (state === 'running' && loadedModules.length > 0) {
         await execFileAsync(docker, ['restart', '--timeout', '20', this.containerName], {
           timeout: 30000,
@@ -95,7 +111,7 @@ export class RedroidService {
           '-p',
           `${this.config.port}:5555`,
           '-v',
-          `${dataDir}:/data`,
+          `${REDROID_DATA_VOLUME}:/data`,
           this.config.image,
           `androidboot.redroid_width=${this.config.width}`,
           `androidboot.redroid_height=${this.config.height}`,
@@ -217,6 +233,28 @@ export class RedroidService {
       if (new RegExp(`No such object:\\s*${this.containerName}`, 'i').test(stderr)) return null;
       throw err;
     }
+  }
+
+  private async getContainerDataMount(
+    docker: string
+  ): Promise<{ type: string; name: string } | null> {
+    const inspect = await execFileAsync(
+      docker,
+      [
+        'inspect',
+        '--format',
+        '{{range .Mounts}}{{.Destination}}|{{.Type}}|{{.Name}};{{end}}',
+        this.containerName,
+      ],
+      { timeout: 5000, windowsHide: true }
+    );
+    const entry = inspect.stdout
+      .trim()
+      .split(';')
+      .map((mount) => mount.split('|'))
+      .find(([destination]) => destination === '/data');
+    if (!entry) return null;
+    return { type: entry[1] || '', name: entry[2] || '' };
   }
 
   async stop(): Promise<{ ok: boolean; message: string }> {
