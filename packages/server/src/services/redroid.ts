@@ -150,6 +150,7 @@ export class RedroidService {
         }
       }
 
+      const needsHomeScreen = state !== 'running' || ashmemModuleLoaded || loadedModules.length > 0;
       if (state === 'running' && (ashmemModuleLoaded || loadedModules.length > 0)) {
         await execFileAsync(docker, ['restart', '--timeout', '20', this.containerName], {
           timeout: 30000,
@@ -208,8 +209,8 @@ export class RedroidService {
       let bootCompleted = false;
       let adbRecoveryAttempted = false;
       let lastBootStatus = 'no response';
-      for (let i = 0; i < 90; i++) {
-        await new Promise((r) => setTimeout(r, 2000));
+      const bootDeadline = Date.now() + 180_000;
+      while (!bootCompleted && Date.now() < bootDeadline) {
         try {
           const boot = await adbService.exec(['shell', 'getprop', 'sys.boot_completed'], serial, 3000);
           const bootStatus = boot.trim();
@@ -236,6 +237,10 @@ export class RedroidService {
             }
           }
         }
+
+        if (!bootCompleted) {
+          await new Promise((r) => setTimeout(r, 1000));
+        }
       }
 
       if (!bootCompleted) {
@@ -245,11 +250,26 @@ export class RedroidService {
         };
       }
 
+      if (needsHomeScreen) {
+        await this.openHomeScreen(serial);
+      }
+
       return { ok: true, message: `Redroid 16 started and connected on ${serial}` };
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       logHub.push('system', 'error', 'Redroid', `Failed to start Redroid: ${msg}`);
       return { ok: false, message: msg };
+    }
+  }
+
+  private async openHomeScreen(serial: string): Promise<void> {
+    try {
+      await adbService.exec(['shell', 'input', 'keyevent', 'KEYCODE_WAKEUP'], serial, 3000);
+      await adbService.exec(['shell', 'input', 'keyevent', 'KEYCODE_HOME'], serial, 3000);
+      logHub.push('android', 'info', 'Redroid', 'Opened the Android home screen after boot.');
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      logHub.push('android', 'warn', 'Redroid', `Android booted, but the home screen could not be opened automatically: ${message}`);
     }
   }
 

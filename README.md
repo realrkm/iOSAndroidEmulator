@@ -113,7 +113,7 @@ Use the **‹ Android** and **iPhone ›** buttons in the top toolbar to focus o
 ### Android
 
 1. Start Docker Desktop and wait for its engine to become ready.
-2. Start **Redroid 16** from the Android pane. On Windows, the app loads `data/ashmem/ashmem_linux.ko` first if the kernel does not already expose `/dev/ashmem`. If you start with `docker compose up -d redroid`, load the module yourself beforehand.
+2. Start **Redroid 16** from the Android pane. After a fresh boot, the workbench wakes the display and opens the Android home screen automatically. On Windows, the app loads `data/ashmem/ashmem_linux.ko` first if the kernel does not already expose `/dev/ashmem`. If you start with `docker compose up -d redroid`, load the module yourself beforehand.
 3. Wait for the environment status to show the ADB device as `device` (not `offline`).
 4. Drop an `.apk` onto the Android pane. The workbench uploads it, runs `adb install -r -d`, and tries to launch its main activity.
 5. Use the Android pane to view the stream and send touch, keyboard, navigation, and rotation input.
