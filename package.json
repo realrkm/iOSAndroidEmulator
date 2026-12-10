@@ -9,7 +9,7 @@
     "packages/web"
   ],
   "scripts": {
-    "dev": "concurrently -n server,web -c cyan,magenta \"npm --workspace=@kmp-emu/server run dev\" \"npm --workspace=@kmp-emu/web run dev\"",
+    "dev": "concurrently -k -n server,web -c cyan,magenta \"npm --workspace=@kmp-emu/server run dev\" \"node scripts/wait-for-api.mjs && npm --workspace=@kmp-emu/web run dev\"",
     "build": "npm --workspace=@kmp-emu/shared run build && npm --workspace=@kmp-emu/server run build && npm --workspace=@kmp-emu/web run build",
     "start": "npm --workspace=@kmp-emu/server run start",
     "typecheck": "npm --workspace=@kmp-emu/shared run typecheck && npm --workspace=@kmp-emu/server run typecheck && npm --workspace=@kmp-emu/web run typecheck"
