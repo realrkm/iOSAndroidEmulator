@@ -191,10 +191,17 @@ export async function checkEnvironment(
         label: 'WSL2 Subsystem',
         detail: 'WSL2 distributions available.',
       };
-      // Check inside default WSL distro or docker-desktop for binderfs
+      // Redroid shares the Docker Desktop WSL kernel, which may differ from the default distro.
       const binderCmd = await runCmd(
         'wsl.exe',
-        ['-e', 'sh', '-c', 'grep -E "binder" /proc/filesystems || ls /dev/binder* 2>/dev/null'],
+        [
+          '-d',
+          'docker-desktop',
+          '-e',
+          'sh',
+          '-c',
+          'grep -E "binder" /proc/filesystems || ls /dev/binder* 2>/dev/null',
+        ],
         4000
       );
       const binderOut = binderCmd.stdout.replace(/\0/g, '').trim();
@@ -202,14 +209,17 @@ export async function checkEnvironment(
         wslBinderCheck = {
           ok: true,
           label: 'WSL2 Binder / Ashmem',
-          detail: `Binder IPC available (${binderOut.split(/\r?\n/)[0]})`,
+          detail: `Binder IPC available in Docker Desktop WSL2 (${binderOut.split(/\r?\n/)[0]})`,
         };
       } else {
         wslBinderCheck = {
           ok: false,
           label: 'WSL2 Binder / Ashmem',
-          detail: 'binder_linux / binderfs not detected in default WSL2 kernel.',
-          fixHint: 'Run scripts/setup-redroid-wsl.ps1 or configure a binder-enabled WSL2 kernel for Redroid.',
+          detail: binderCmd.ok
+            ? 'binder_linux / binderfs not detected in the Docker Desktop WSL2 kernel.'
+            : 'Could not inspect the Docker Desktop WSL2 kernel for Binder support.',
+          fixHint:
+            'Configure Docker Desktop to use a WSL2 kernel with CONFIG_ANDROID_BINDER_IPC and CONFIG_ANDROID_BINDERFS, then restart WSL and Docker Desktop.',
         };
       }
     } else {

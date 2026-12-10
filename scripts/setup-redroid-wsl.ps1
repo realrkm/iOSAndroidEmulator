@@ -42,12 +42,18 @@ if ($adbExe) {
 
 # 4. Check WSL2 binder support
 Write-Host "`n[4/4] Checking WSL2 binderfs / binder_linux support..." -ForegroundColor Yellow
-$binderCheck = (wsl.exe -e sh -c 'grep -E "binder" /proc/filesystems 2>/dev/null; ls /dev/binder* 2>/dev/null' 2>&1 | Out-String) -replace "`0", ""
+if ($wslList -match "docker-desktop") {
+    $binderSource = "Docker Desktop WSL2 kernel"
+    $binderCheck = (wsl.exe -d docker-desktop -e sh -c 'grep -E "binder" /proc/filesystems 2>/dev/null; ls /dev/binder* 2>/dev/null' 2>&1 | Out-String) -replace "`0", ""
+} else {
+    $binderSource = "default WSL2 distro (Docker Desktop distro not found)"
+    $binderCheck = (wsl.exe -e sh -c 'grep -E "binder" /proc/filesystems 2>/dev/null; ls /dev/binder* 2>/dev/null' 2>&1 | Out-String) -replace "`0", ""
+}
 if ($binderCheck.Trim()) {
-    Write-Host "Binder IPC detected in WSL2:" -ForegroundColor Green
+    Write-Host "Binder IPC detected in $binderSource :" -ForegroundColor Green
     Write-Host $binderCheck.Trim()
 } else {
-    Write-Host "binder / binderfs was NOT detected in the default WSL2 kernel." -ForegroundColor Yellow
+    Write-Host "binder / binderfs was NOT detected in the $binderSource." -ForegroundColor Yellow
     Write-Host "Redroid requires CONFIG_ANDROID_BINDER_IPC=y and CONFIG_ANDROID_BINDERFS=y in the WSL2 kernel." -ForegroundColor Gray
     Write-Host "Once Docker Desktop + Ubuntu WSL2 are installed, point %USERPROFILE%\.wslconfig [wsl2] kernel= to a binder-enabled WSL2 kernel image." -ForegroundColor Gray
 }
