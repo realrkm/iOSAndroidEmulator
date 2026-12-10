@@ -123,28 +123,30 @@ export class RedroidService {
         }
       }
 
-      // Connect ADB and wait briefly for boot
       const serial = `127.0.0.1:${this.config.port}`;
+      await adbService.connect(serial);
+
       let bootCompleted = false;
+      let lastBootStatus = 'no response';
       for (let i = 0; i < 15; i++) {
         await new Promise((r) => setTimeout(r, 1500));
         try {
-          await adbService.connect(serial);
           const boot = await adbService.exec(['shell', 'getprop', 'sys.boot_completed'], serial, 3000);
-          if (boot.trim() === '1') {
+          lastBootStatus = boot.trim() || 'empty response';
+          if (lastBootStatus === '1') {
             logHub.push('android', 'info', 'Redroid', 'Android 13 boot completed.');
             bootCompleted = true;
             break;
           }
-        } catch {
-          // keep polling while booting
+        } catch (err) {
+          lastBootStatus = err instanceof Error ? err.message : String(err);
         }
       }
 
       if (!bootCompleted) {
         return {
           ok: false,
-          message: `Redroid container is running, but Android has not completed boot on ${serial}. Check ADB status and the Docker/WSL kernel.`,
+          message: `Redroid container is running, but Android has not completed boot on ${serial}. Last ADB boot check: ${lastBootStatus}. Check ADB status and the Docker/WSL kernel.`,
         };
       }
 
