@@ -12,6 +12,8 @@ const execFileAsync = promisify(execFile);
 const REDROID_DATA_VOLUME = 'kmp-redroid-data';
 const DATA_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../data');
 const CONFIG_FILE = path.join(DATA_DIR, 'redroid-config.json');
+const ASHMEM_MODULE_FILE = path.join(DATA_DIR, 'ashmem', 'ashmem_linux.ko');
+const ASHMEM_LOADER_IMAGE = 'busybox:latest';
 const REDROID_NETFILTER_MODULES = [
   'iptable_filter',
   'ip6table_filter',
@@ -110,6 +112,11 @@ export class RedroidService {
     try {
       logHub.push('system', 'info', 'Redroid', `Starting ${this.containerName} (${this.config.image})...`);
 
+      const ashmemModuleLoaded = await this.loadAshmemModule(docker);
+      if (ashmemModuleLoaded) {
+        logHub.push('system', 'info', 'Redroid', 'Loaded the ashmem module into the Docker Desktop WSL kernel.');
+      }
+
       const loadedModules = await this.loadNetfilterModules();
       if (loadedModules.length > 0) {
         logHub.push(
@@ -143,7 +150,7 @@ export class RedroidService {
         }
       }
 
-      if (state === 'running' && loadedModules.length > 0) {
+      if (state === 'running' && (ashmemModuleLoaded || loadedModules.length > 0)) {
         await execFileAsync(docker, ['restart', '--timeout', '20', this.containerName], {
           timeout: 30000,
           windowsHide: true,
@@ -201,8 +208,8 @@ export class RedroidService {
       let bootCompleted = false;
       let adbRecoveryAttempted = false;
       let lastBootStatus = 'no response';
-      for (let i = 0; i < 15; i++) {
-        await new Promise((r) => setTimeout(r, 1500));
+      for (let i = 0; i < 90; i++) {
+        await new Promise((r) => setTimeout(r, 2000));
         try {
           const boot = await adbService.exec(['shell', 'getprop', 'sys.boot_completed'], serial, 3000);
           const bootStatus = boot.trim();
@@ -244,6 +251,59 @@ export class RedroidService {
       logHub.push('system', 'error', 'Redroid', `Failed to start Redroid: ${msg}`);
       return { ok: false, message: msg };
     }
+  }
+
+  private async loadAshmemModule(docker: string): Promise<boolean> {
+    if (process.platform !== 'win32' || !/:16(?:[.-]|$)/.test(this.config.image)) return false;
+
+    const ashmemStatus = await execFileAsync(
+      'wsl.exe',
+      [
+        '-d',
+        'docker-desktop',
+        '-u',
+        'root',
+        '-e',
+        'sh',
+        '-c',
+        'if test -c /dev/ashmem; then echo present; else echo missing; fi',
+      ],
+      { timeout: 10000, windowsHide: true }
+    );
+    if (ashmemStatus.stdout.trim() === 'present') return false;
+
+    if (!existsSync(ASHMEM_MODULE_FILE)) {
+      logHub.push(
+        'system',
+        'warn',
+        'Redroid',
+        'No local ashmem module found at data/ashmem/ashmem_linux.ko. Android 16 needs /dev/ashmem in the Docker Desktop WSL kernel.'
+      );
+      return false;
+    }
+
+    const result = await execFileAsync(
+      docker,
+      [
+        'run',
+        '--rm',
+        '--privileged',
+        '-v',
+        `${ASHMEM_MODULE_FILE}:/tmp/ashmem_linux.ko:ro`,
+        '--entrypoint',
+        'sh',
+        ASHMEM_LOADER_IMAGE,
+        '-c',
+        'if grep -q "^ashmem_linux " /proc/modules; then echo present; else insmod /tmp/ashmem_linux.ko && echo loaded; fi',
+      ],
+      { timeout: 60000, windowsHide: true }
+    );
+    await execFileAsync(
+      'wsl.exe',
+      ['-d', 'docker-desktop', '-u', 'root', '-e', 'sh', '-c', 'test -c /dev/ashmem'],
+      { timeout: 10000, windowsHide: true }
+    );
+    return result.stdout.trim() === 'loaded';
   }
 
   private async loadNetfilterModules(): Promise<string[]> {

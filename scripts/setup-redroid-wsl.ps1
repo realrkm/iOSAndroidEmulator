@@ -40,20 +40,33 @@ if ($adbExe) {
     Write-Host "ADB not found. Install Android SDK Platform-Tools." -ForegroundColor Red
 }
 
-# 4. Check WSL2 binder support
-Write-Host "`n[4/4] Checking WSL2 binderfs / binder_linux support..." -ForegroundColor Yellow
+# 4. Check WSL2 Binder and ashmem support
+Write-Host "`n[4/4] Checking WSL2 Binder and ashmem support..." -ForegroundColor Yellow
 if ($wslList -match "docker-desktop") {
     $binderSource = "Docker Desktop WSL2 kernel"
-    $binderCheck = (wsl.exe -d docker-desktop -e sh -c 'grep -E "binder" /proc/filesystems 2>/dev/null; ls /dev/binder* 2>/dev/null' 2>&1 | Out-String) -replace "`0", ""
+    $kernelArgs = @("-d", "docker-desktop")
 } else {
     $binderSource = "default WSL2 distro (Docker Desktop distro not found)"
-    $binderCheck = (wsl.exe -e sh -c 'grep -E "binder" /proc/filesystems 2>/dev/null; ls /dev/binder* 2>/dev/null' 2>&1 | Out-String) -replace "`0", ""
+    $kernelArgs = @()
 }
-if ($binderCheck.Trim()) {
-    Write-Host "Binder IPC detected in $binderSource :" -ForegroundColor Green
-    Write-Host $binderCheck.Trim()
+$null = & wsl.exe @kernelArgs -e sh -c 'grep -q binder /proc/filesystems' 2>&1
+$binderAvailable = $LASTEXITCODE -eq 0
+$null = & wsl.exe @kernelArgs -e sh -c 'test -c /dev/ashmem' 2>&1
+$ashmemAvailable = $LASTEXITCODE -eq 0
+if ($binderAvailable -and $ashmemAvailable) {
+    Write-Host "Binder IPC and /dev/ashmem are available in $binderSource." -ForegroundColor Green
 } else {
-    Write-Host "binder / binderfs was NOT detected in the $binderSource." -ForegroundColor Yellow
-    Write-Host "Redroid requires CONFIG_ANDROID_BINDER_IPC=y and CONFIG_ANDROID_BINDERFS=y in the WSL2 kernel." -ForegroundColor Gray
-    Write-Host "Once Docker Desktop + Ubuntu WSL2 are installed, point %USERPROFILE%\.wslconfig [wsl2] kernel= to a binder-enabled WSL2 kernel image." -ForegroundColor Gray
+    Write-Host "Required Binder or ashmem support was NOT detected in the $binderSource." -ForegroundColor Yellow
+    if ($binderAvailable) {
+        Write-Host "Binder: available" -ForegroundColor Green
+    } else {
+        Write-Host "Binder: missing" -ForegroundColor Yellow
+    }
+    if ($ashmemAvailable) {
+        Write-Host "Ashmem: available" -ForegroundColor Green
+    } else {
+        Write-Host "Ashmem: missing" -ForegroundColor Yellow
+    }
+    Write-Host "Redroid requires Binder support. Android 16 also needs /dev/ashmem; provide an ashmem_linux.ko built for the exact kernel at data\ashmem\ashmem_linux.ko, or use a kernel with ashmem built in." -ForegroundColor Gray
+    Write-Host "For a custom kernel, verify CONFIG_ANDROID_BINDER_IPC=y and CONFIG_ANDROID_BINDERFS=y, then restart WSL and Docker Desktop." -ForegroundColor Gray
 }

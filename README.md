@@ -2,7 +2,7 @@
 
 A local, browser-based workbench for building and testing **Kotlin Multiplatform (KMP)** apps on Windows. It brings an Android runtime, an iOS-style web shell, Gradle builds, and platform logs together in one interface.
 
-> **Platform note:** Android runs as a Redroid 16 container. The iOS pane is a browser-based shell for Compose Multiplatform Wasm/JS builds; it is not an Apple simulator and cannot run native `.ipa` or `.app` binaries on Windows.
+> **Platform note:** Android runs as a Redroid 16 container using `redroid/redroid:16.0.0-latest` by default. The iOS pane is a browser-based shell for Compose Multiplatform Wasm/JS builds; it is not an Apple simulator and cannot run native `.ipa` or `.app` binaries on Windows.
 
 ## At a glance
 
@@ -62,17 +62,17 @@ flowchart TD
 - Node.js 20 or newer and npm
 - Docker Desktop with its WSL2 backend for Android
 - Android SDK Platform-Tools (`adb.exe`)
-- A WSL2 kernel/runtime with the Binder support required by Redroid; Android networking also needs compatible netfilter support
+- A WSL2 kernel/runtime with Binder and compatible netfilter support; Android 16 also needs `/dev/ashmem`
 - Chrome or Edge with WebRTC support
 - For building KMP projects: a suitable JDK, Android SDK, and a working Gradle wrapper in the project
 
-Run the preflight script to inspect the local WSL2, Docker, ADB, and Binder setup:
+Run the preflight script to inspect the local WSL2, Docker, ADB, Binder, and ashmem setup:
 
 ```powershell
 .\scripts\setup-redroid-wsl.ps1
 ```
 
-The script reports prerequisites; it does not install or configure a custom WSL2 kernel. Redroid depends on host-kernel features, so a Docker image alone cannot supply missing Binder or netfilter support.
+The script reports prerequisites; it does not install or configure a custom WSL2 kernel. Redroid depends on host-kernel features, so a Docker image alone cannot supply missing Binder, ashmem, or netfilter support. If ashmem is not built into the Docker Desktop WSL2 kernel, the app can load a local kernel-matched module from `data/ashmem/ashmem_linux.ko` before starting Android 16.
 
 ## Quick start
 
@@ -82,7 +82,7 @@ The script reports prerequisites; it does not install or configure a custom WSL2
 .\scripts\start.ps1
 ```
 
-The launcher checks Node.js, starts the Compose Redroid service when Docker is available, builds the shared TypeScript package, and starts the API and web workbench.
+The launcher checks Node.js, starts the Compose Redroid service (default image: `redroid/redroid:16.0.0-latest`) when Docker is available, builds the shared TypeScript package, and starts the API and web workbench. `REDROID_IMAGE` can override the default.
 
 Open the address printed by Vite (normally [http://localhost:5173](http://localhost:5173)).
 
@@ -111,7 +111,7 @@ The production server serves the built web UI when `packages/web/dist` exists.
 ### Android
 
 1. Start Docker Desktop and wait for its engine to become ready.
-2. Start **Redroid 16** from the Android pane or with `docker compose up -d redroid`.
+2. Start **Redroid 16** from the Android pane. On Windows, the app loads `data/ashmem/ashmem_linux.ko` first if the kernel does not already expose `/dev/ashmem`. If you start with `docker compose up -d redroid`, load the module yourself beforehand.
 3. Wait for the environment status to show the ADB device as `device` (not `offline`).
 4. Drop an `.apk` onto the Android pane. The workbench uploads it, runs `adb install -r -d`, and tries to launch its main activity.
 5. Use the Android pane to view the stream and send touch, keyboard, navigation, and rotation input.
@@ -206,6 +206,10 @@ data/                   Uploads, iOS shell apps, and legacy Android data backup
 Wait for Android to finish booting, then check `adb devices -l`. If it remains offline, inspect the Redroid container and host-kernel prerequisites. A container marked “running” does not guarantee that Android or ADB has completed startup.
 
 On Windows, **Start Redroid** loads available filter, raw, NAT, and mangle modules in the Docker Desktop WSL kernel. If it loads any modules while the container is already running, it restarts the container so Android networking can initialize with them. If Android is booted but ADB shell checks fail, startup resets and reconnects Redroid's ADB transport once.
+
+### Android 16 does not boot because ashmem is missing
+
+Check that `/dev/ashmem` exists in the Docker Desktop WSL2 kernel. If it does not, place an `ashmem_linux.ko` built for that exact kernel at `data/ashmem/ashmem_linux.ko`; **Start Redroid** loads it before starting the container and restarts an already-running container if the module was newly loaded. Kernel modules must match both the kernel release and symbol versions. Do not use a module built for another WSL kernel. The local module is ignored by Git and is not included in the repository. It remains loaded until WSL or Docker Desktop restarts; starting Redroid loads it again when the file is present.
 
 ### `iptables-restore: unable to initialize table 'filter'`
 

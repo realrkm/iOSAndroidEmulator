@@ -130,7 +130,7 @@ export async function checkEnvironment(
       };
       const ps = await runCmd(
         dockerPath,
-        ['ps', '-a', '--filter', 'name=kmp-redroid-android16', '--format', '{{.State}}|{{.Status}}'],
+        ['ps', '-a', '--filter', 'name=^/kmp-redroid-android16$', '--format', '{{.State}}|{{.Status}}'],
         4000
       );
       if (ps.ok && ps.stdout) {
@@ -170,7 +170,7 @@ export async function checkEnvironment(
     }
   }
 
-  // 2. WSL2 & binder_linux check (Windows only)
+  // 2. WSL2 Binder and ashmem check (Windows only)
   let wslCheck: CheckStatus = {
     ok: true,
     label: 'WSL2 Subsystem',
@@ -200,7 +200,7 @@ export async function checkEnvironment(
           '-e',
           'sh',
           '-c',
-          'grep -E "binder" /proc/filesystems || ls /dev/binder* 2>/dev/null',
+          'binder=$(grep -E "binder" /proc/filesystems || ls /dev/binder* 2>/dev/null); ashmem=$(ls -l /dev/ashmem 2>/dev/null); [ -n "$binder" ] && [ -n "$ashmem" ] && printf "Binder: %s\\nAshmem: %s" "$binder" "$ashmem"',
         ],
         4000
       );
@@ -209,17 +209,17 @@ export async function checkEnvironment(
         wslBinderCheck = {
           ok: true,
           label: 'WSL2 Binder / Ashmem',
-          detail: `Binder IPC available in Docker Desktop WSL2 (${binderOut.split(/\r?\n/)[0]})`,
+          detail: `Binder and ashmem available in Docker Desktop WSL2 (${binderOut.replace(/\r?\n/g, '; ')})`,
         };
       } else {
         wslBinderCheck = {
           ok: false,
           label: 'WSL2 Binder / Ashmem',
           detail: binderCmd.ok
-            ? 'binder_linux / binderfs not detected in the Docker Desktop WSL2 kernel.'
-            : 'Could not inspect the Docker Desktop WSL2 kernel for Binder support.',
+            ? 'Binder support or /dev/ashmem was not detected in the Docker Desktop WSL2 kernel.'
+            : 'Could not inspect the Docker Desktop WSL2 kernel for Binder and ashmem support.',
           fixHint:
-            'Configure Docker Desktop to use a WSL2 kernel with CONFIG_ANDROID_BINDER_IPC and CONFIG_ANDROID_BINDERFS, then restart WSL and Docker Desktop.',
+            'Use a Docker Desktop WSL2 kernel with Binder support. Android 16 also needs ashmem; provide an exact-kernel module at data/ashmem/ashmem_linux.ko or use a kernel with ashmem built in.',
         };
       }
     } else {
