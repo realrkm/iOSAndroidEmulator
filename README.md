@@ -56,21 +56,21 @@ flowchart TD
     IosRun --> Logs
 ```
 
-    ### Emulator views
+### Emulator views
 
-    The workbench can show Android and iOS side by side, or expand either emulator to fill the workspace.
+The workbench can show Android and iOS side by side, or expand either emulator to fill the workspace.
 
-    **Side-by-side Android and iOS**
+**Side-by-side Android and iOS**
 
-    ![Android and iOS emulators displayed side by side](docs/images/workbench-split-view.png)
+![Android and iOS emulators displayed side by side](docs/images/workbench-split-view.png)
 
-    **Android focused view**
+**Android focused view**
 
-    ![Android emulator expanded to fill the workspace](docs/images/android-focused-view.png)
+![Android emulator expanded to fill the workspace](docs/images/android-focused-view.png)
 
-    **iPhone focused view**
+**iPhone focused view**
 
-    ![iOS-style iPhone shell expanded to fill the workspace](docs/images/ios-focused-view.png)
+![iOS-style iPhone shell expanded to fill the workspace](docs/images/ios-focused-view.png)
 
 ## Requirements
 
