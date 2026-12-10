@@ -108,6 +108,8 @@ The production server serves the built web UI when `packages/web/dist` exists.
 
 ## Using the workbench
 
+Use the **‹ Android** and **iPhone ›** buttons in the top toolbar to focus one emulator in the full workspace. Click the selected button again to return to the side-by-side view. Focus mode enlarges the selected device frame.
+
 ### Android
 
 1. Start Docker Desktop and wait for its engine to become ready.

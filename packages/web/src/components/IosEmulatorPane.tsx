@@ -22,6 +22,7 @@ import { classifyDropEvent, type DroppedFileEntry } from '../utils/dropHelper';
 interface Props {
   apps: IosAppMetadata[];
   landscape: boolean;
+  largeView: boolean;
   onToggleLandscape: () => void;
   onNotify: (kind: 'success' | 'error' | 'info', message: string) => void;
   onDetectedGradleProject: (folderName: string) => void;
@@ -31,6 +32,7 @@ interface Props {
 export const IosEmulatorPane: React.FC<Props> = ({
   apps,
   landscape,
+  largeView,
   onToggleLandscape,
   onNotify,
   onDetectedGradleProject,
@@ -149,9 +151,9 @@ export const IosEmulatorPane: React.FC<Props> = ({
   const displayW = landscape ? preset.height : preset.width;
   const displayH = landscape ? preset.width : preset.height;
   const deviceScale = Math.min((preset.diagonalInches ?? 6.3) / 6.3, 1.65);
-  const frameHeight = landscape
-    ? `min(${48 * deviceScale}vh, ${420 * deviceScale}px)`
-    : `min(${64 * deviceScale}vh, ${660 * deviceScale}px)`;
+  const baseHeightVh = largeView ? (landscape ? 72 : 82) : landscape ? 48 : 64;
+  const baseHeightPx = largeView ? 900 : landscape ? 420 : 660;
+  const frameHeight = `min(${baseHeightVh * deviceScale}vh, ${baseHeightPx * deviceScale}px)`;
   const safeTop = landscape ? 18 : preset.safeAreaTop;
   const safeBottom = landscape ? 18 : preset.safeAreaBottom;
 

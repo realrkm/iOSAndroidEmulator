@@ -1,5 +1,7 @@
 import React, { useCallback, useState } from 'react';
 import {
+  ChevronLeft,
+  ChevronRight,
   CheckCircle2,
   Download,
   Hammer,
@@ -35,6 +37,7 @@ export const App: React.FC = () => {
   } = useWorkbenchEvents();
 
   const [landscape, setLandscape] = useState(false);
+  const [emulatorView, setEmulatorView] = useState<'split' | 'android' | 'ios'>('split');
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerTab, setDrawerTab] = useState<DrawerTab>('logs');
   const [suggestedProjectName, setSuggestedProjectName] = useState<string | null>(null);
@@ -88,6 +91,32 @@ export const App: React.FC = () => {
 
         <div className="flex items-center gap-2">
           <button
+            aria-pressed={emulatorView === 'android'}
+            title={emulatorView === 'android' ? 'Show both emulators' : 'Show Android only'}
+            onClick={() => setEmulatorView((view) => (view === 'android' ? 'split' : 'android'))}
+            className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border text-xs font-medium cursor-pointer ${
+              emulatorView === 'android'
+                ? 'bg-emerald-600/20 border-emerald-500/40 text-emerald-200'
+                : 'bg-slate-900 hover:bg-slate-800 border-slate-800 text-slate-200'
+            }`}
+          >
+            <ChevronLeft className="w-3.5 h-3.5" />
+            Android
+          </button>
+          <button
+            aria-pressed={emulatorView === 'ios'}
+            title={emulatorView === 'ios' ? 'Show both emulators' : 'Show iPhone only'}
+            onClick={() => setEmulatorView((view) => (view === 'ios' ? 'split' : 'ios'))}
+            className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border text-xs font-medium cursor-pointer ${
+              emulatorView === 'ios'
+                ? 'bg-indigo-600/20 border-indigo-500/40 text-indigo-200'
+                : 'bg-slate-900 hover:bg-slate-800 border-slate-800 text-slate-200'
+            }`}
+          >
+            iPhone
+            <ChevronRight className="w-3.5 h-3.5" />
+          </button>
+          <button
             onClick={() => setLandscape((v) => !v)}
             className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs font-medium text-slate-200 cursor-pointer"
           >
@@ -140,29 +169,39 @@ export const App: React.FC = () => {
       </header>
 
       {/* Main Split Emulator Stage */}
-      <main className="flex-1 min-h-0 grid grid-cols-1 md:grid-cols-2 overflow-hidden">
-        <AndroidEmulatorPane
-          env={env}
-          landscape={landscape}
-          onToggleLandscape={() => setLandscape((v) => !v)}
-          onNotify={notify}
-          onRefreshEnv={refreshEnv}
-          onOpenDiagnostics={() => {
-            setDrawerTab('diagnostics');
-            setDrawerOpen(true);
-          }}
-          onDetectedGradleProject={handleDetectedGradleProject}
-          onShowScreenshot={(url, label) => setScreenshot({ url, label })}
-        />
+      <main
+        className={`flex-1 min-h-0 grid ${
+          emulatorView === 'split' ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1'
+        } overflow-hidden`}
+      >
+        <div className={`min-w-0 min-h-0 ${emulatorView === 'ios' ? 'hidden' : ''}`}>
+          <AndroidEmulatorPane
+            env={env}
+            landscape={landscape}
+            largeView={emulatorView === 'android'}
+            onToggleLandscape={() => setLandscape((v) => !v)}
+            onNotify={notify}
+            onRefreshEnv={refreshEnv}
+            onOpenDiagnostics={() => {
+              setDrawerTab('diagnostics');
+              setDrawerOpen(true);
+            }}
+            onDetectedGradleProject={handleDetectedGradleProject}
+            onShowScreenshot={(url, label) => setScreenshot({ url, label })}
+          />
+        </div>
 
-        <IosEmulatorPane
-          apps={iosApps}
-          landscape={landscape}
-          onToggleLandscape={() => setLandscape((v) => !v)}
-          onNotify={notify}
-          onDetectedGradleProject={handleDetectedGradleProject}
-          onIosConsoleLog={handleIosConsoleLog}
-        />
+        <div className={`min-w-0 min-h-0 ${emulatorView === 'android' ? 'hidden' : ''}`}>
+          <IosEmulatorPane
+            apps={iosApps}
+            landscape={landscape}
+            largeView={emulatorView === 'ios'}
+            onToggleLandscape={() => setLandscape((v) => !v)}
+            onNotify={notify}
+            onDetectedGradleProject={handleDetectedGradleProject}
+            onIosConsoleLog={handleIosConsoleLog}
+          />
+        </div>
       </main>
 
       {/* Bottom Collapsible Drawer */}

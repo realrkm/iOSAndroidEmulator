@@ -31,6 +31,7 @@ const REDROID_PREVIEW_PRESET_IDS: Record<string, string> = {
 interface Props {
   env: EnvironmentStatus | null;
   landscape: boolean;
+  largeView: boolean;
   onToggleLandscape: () => void;
   onNotify: (kind: 'success' | 'error' | 'info', message: string) => void;
   onRefreshEnv: () => Promise<void>;
@@ -48,6 +49,7 @@ interface Ripple {
 export const AndroidEmulatorPane: React.FC<Props> = ({
   env,
   landscape,
+  largeView,
   onToggleLandscape,
   onNotify,
   onRefreshEnv,
@@ -123,9 +125,9 @@ export const AndroidEmulatorPane: React.FC<Props> = ({
   const displayW = landscape ? preset.height : preset.width;
   const displayH = landscape ? preset.width : preset.height;
   const deviceScale = Math.min((preset.diagonalInches ?? 6.3) / 6.3, 1.65);
-  const frameHeight = landscape
-    ? `min(${48 * deviceScale}vh, ${420 * deviceScale}px)`
-    : `min(${64 * deviceScale}vh, ${660 * deviceScale}px)`;
+  const baseHeightVh = largeView ? (landscape ? 72 : 82) : landscape ? 48 : 64;
+  const baseHeightPx = largeView ? 900 : landscape ? 420 : 660;
+  const frameHeight = `min(${baseHeightVh * deviceScale}vh, ${baseHeightPx * deviceScale}px)`;
 
   const uploadApk = async (file: File) => {
     setInstalling(true);
